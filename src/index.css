@@ -1,0 +1,199 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/rubik';
+
+@theme {
+  --font-sans: 'Rubik Variable', 'Rubik', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+
+  --color-canvas: #f3f8fd;
+  --color-surface: #ffffff;
+  --color-cloud: #e8f3fc;
+  --color-ink: #10304f;
+  --color-ink-soft: #4a6178;
+  --color-ink-faint: #7a8ea3;
+  --color-line: #d9e6f2;
+  --color-line-strong: #c3d5e6;
+
+  --color-brand: #1c6fc4;
+  --color-brand-strong: #15589c;
+  --color-brand-soft: #e3f0fb;
+  --color-sky: #7cc0ee;
+  --color-sky-light: #bfe0f7;
+
+  --color-pending: #a34a00;
+  --color-pending-bg: #fff1de;
+  --color-pending-dot: #f08a1c;
+  --color-approved: #16703f;
+  --color-approved-bg: #e2f4e9;
+  --color-approved-dot: #2ba55d;
+  --color-rejected: #b3261e;
+  --color-rejected-bg: #fde7e5;
+  --color-rejected-dot: #e0453b;
+  --color-cancelled: #56677a;
+  --color-cancelled-bg: #eef2f6;
+  --color-cancelled-dot: #9aa9b8;
+
+  --shadow-card: 0 1px 2px rgb(16 48 79 / 0.05), 0 4px 16px rgb(16 48 79 / 0.06);
+  --shadow-float: 0 8px 32px rgb(16 48 79 / 0.16);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+  body {
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+    font-feature-settings: 'tnum' 1;
+  }
+  ::selection {
+    background: var(--color-sky-light);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  button,
+  [role='button'],
+  a {
+    touch-action: manipulation;
+  }
+  button {
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: pointer;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  /* מספרי טלפון, שעות ותאריכים תמיד משמאל לימין בתוך טקסט עברי */
+  .ltr {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .px-safe {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+}
+
+/* מכונית קטנה בטעינה: נוסעת על קו דרך */
+@keyframes drive-loop {
+  from {
+    transform: translateX(140%);
+  }
+  to {
+    transform: translateX(-140%);
+  }
+}
+@keyframes dash-move {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* חלוניות: עולות מלמטה בטלפון, הופעה עדינה במחשב */
+.modal-overlay[data-state='open'] {
+  animation: overlay-in 200ms var(--ease-out);
+}
+.modal-overlay[data-state='closed'] {
+  animation: overlay-out 150ms ease-out;
+}
+.modal-content[data-state='open'] {
+  animation: sheet-in 320ms var(--ease-drawer);
+}
+.modal-content[data-state='closed'] {
+  animation: sheet-out 200ms ease-out;
+}
+@media (min-width: 640px) {
+  .modal-content[data-state='open'] {
+    animation: dialog-in 200ms var(--ease-out);
+  }
+  .modal-content[data-state='closed'] {
+    animation: overlay-out 150ms ease-out;
+  }
+}
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.97);
+  }
+}
+
+/* רגע האישור */
+.celebration-card {
+  animation: celebrate-in 240ms var(--ease-out) both;
+}
+.celebration-leave {
+  animation: celebrate-out 200ms ease-out forwards;
+}
+.celebration-pop {
+  animation: pop-in 260ms var(--ease-out) both;
+}
+@keyframes celebrate-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+}
+@keyframes celebrate-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}

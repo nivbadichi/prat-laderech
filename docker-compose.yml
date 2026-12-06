@@ -1,0 +1,22 @@
+# פרט לדרך – הרצת האתר בקונטיינר.
+#   docker compose --env-file .env.production up --build -d
+# ואז: http://localhost:8080 (בשרת אמיתי – מאחורי HTTPS, ראו README)
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:?חסר VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:?חסר VITE_SUPABASE_ANON_KEY}
+        VITE_VAPID_PUBLIC_KEY: ${VITE_VAPID_PUBLIC_KEY:-}
+    image: prat-laderech-web:1.0.0
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

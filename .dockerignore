@@ -1,0 +1,17 @@
+# נכנס לתמונה רק מה שהבנייה צריכה (ראו את שורות ה-COPY ב-Dockerfile)
+node_modules
+dist
+.git
+test-results
+tests
+supabase
+scripts
+docs
+*.md
+*.log
+
+# סודות וקובצי סביבה – לעולם לא בתוך תמונה
+.env
+.env.*
+!.env.example
+.vapid*
