@@ -18,6 +18,8 @@ export default defineConfig({
           testTimeout: 60_000,
           hookTimeout: 60_000,
           fileParallelism: false,
+          // A freshly started stack can be slow to deliver the first realtime event.
+          retry: process.env.CI ? 2 : 0,
           sequence: { concurrent: false },
         },
       },

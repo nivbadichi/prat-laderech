@@ -37,6 +37,15 @@ if (existsSync(fnEnvPath)) {
   keep = prev.split(/\r?\n/).filter((l) => /^(EMAIL_|GMAIL_|VAPID_|ALLOWED_ORIGIN|SITE_URL)/.test(l));
 }
 if (!keep.some((l) => l.startsWith('EMAIL_PROVIDER='))) keep.unshift('EMAIL_PROVIDER=log');
+// מפתחות Push מקומיים (npm run vapid) – אם נוצרו ועדיין לא הוגדרו לפונקציות
+if (existsSync('.vapid.local.json') && !keep.some((l) => l.startsWith('VAPID_'))) {
+  const vapid = JSON.parse(readFileSync('.vapid.local.json', 'utf8'));
+  keep.push(
+    `VAPID_PUBLIC_KEY=${vapid.publicKey}`,
+    `VAPID_PRIVATE_KEY=${vapid.privateKey}`,
+    'VAPID_SUBJECT=mailto:admin@example.test',
+  );
+}
 writeFileSync(
   fnEnvPath,
   ['# נוצר אוטומטית – סביבה מקומית בלבד', `DISPATCH_SECRET=${dispatchSecret}`, ...keep, ''].join('\n'),

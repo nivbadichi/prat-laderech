@@ -39,7 +39,9 @@ jobs:
       - name: Start Supabase
         run: npx supabase start -x studio,imgproxy,vector,logflare,supavisor,mailpit
       - name: Wire the local environment
-        run: npm run setup:local
+        run: |
+          npm run vapid
+          npm run setup:local
       - name: Serve Edge Functions
         run: |
           npx supabase functions serve --env-file supabase/functions/.env > functions.log 2>&1 &
