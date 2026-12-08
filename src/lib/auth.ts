@@ -83,6 +83,33 @@ export function passwordProblem(pw: string): string | null {
   return null;
 }
 
+/** כניסה ראשונה של המנהל: כתובת דוא"ל וסיסמה קבועה נשמרות יחד בצד השרת */
+export async function completeFirstSetup(email: string, password: string) {
+  if (!navigator.onLine) throw new AppError(OFFLINE_MESSAGE, { code: 'OFFLINE' });
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new AppError('יש להתחבר מחדש למערכת.');
+  let res: Response;
+  try {
+    res = await fetch(functionsUrl('first-setup'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ email, password }),
+    });
+  } catch {
+    throw new AppError('לא ניתן להתחבר לשרת כרגע. בדקו את החיבור ונסו שוב.', { code: 'NETWORK' });
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.ok) throw new AppError(body.error ?? 'שמירת הפרטים נכשלה. נסו שוב.', { code: String(res.status) });
+  // החלפת הסיסמה מנתקת את הכניסה עם הסיסמה הזמנית, ולכן נכנסים מחדש עם הפרטים החדשים
+  try {
+    await loginWithIdentifier(email, password);
+  } catch {
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    throw new AppError('הפרטים נשמרו. יש להתחבר שוב עם הכתובת והסיסמה החדשות.');
+  }
+}
+
 export async function changePassword(newPassword: string) {
   if (!navigator.onLine) throw new AppError(OFFLINE_MESSAGE, { code: 'OFFLINE' });
   const { error } = await supabase.auth.updateUser({ password: newPassword });

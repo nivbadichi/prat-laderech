@@ -4,8 +4,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  adminClient, fmtDate, freeDay, loginWithUsername, PASSWORD, psql, request,
-  serviceClient, signIn, signUp, sleep, waitFor,
+  adminClient, fmtDate, freeDay, localStatus, loginWithUsername, PASSWORD, psql, request,
+  RUN, serviceClient, signIn, signUp, sleep, waitFor,
 } from './helpers';
 
 let admin: SupabaseClient;
@@ -103,6 +103,47 @@ describe('משתמשים והרשאות', () => {
     expect(r2.error).not.toBeNull();
     const r3 = await alice.client.rpc('bootstrap_admin', { p_user_id: alice.id });
     expect(r3.error).not.toBeNull();
+  });
+
+  it('הגדרה ראשונה: המנהל קובע בעצמו דוא"ל וסיסמה, רק פעם אחת, ורק בחשבון שחייב להחליף סיסמה', async () => {
+    const first = await signUp('first');
+    const token = async (c: SupabaseClient) => (await c.auth.getSession()).data.session!.access_token;
+    const setup = (t: string, body: Record<string, unknown>) =>
+      fetch(`${localStatus().API_URL}/functions/v1/first-setup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
+        body: JSON.stringify(body),
+      });
+    const newEmail = `chosen${RUN}@example.test`;
+
+    // חשבון רגיל ופעיל (בלי חובת החלפה) אינו יכול לשנות כך את הכתובת שלו
+    const plain = await setup(await token(alice.client), { email: newEmail, password: 'Chosen123' });
+    expect(plain.status).toBe(409);
+    // חשבון שעוד לא אושר – נדחה
+    expect((await setup(await token(first.client), { email: newEmail, password: 'Chosen123' })).status).toBe(403);
+    // בלי כניסה – נדחה
+    expect((await setup('not-a-token', { email: newEmail, password: 'Chosen123' })).status).toBe(401);
+
+    // כמו מנהל שנוצר בסקריפט ההקמה: פעיל, מאושר, וחייב להחליף סיסמה
+    psql(`update public.profiles set active = true, approval_status = 'approved', must_change_password = true where id = '${first.id}';`);
+    const t = await token(first.client);
+    // כתובת של משתמש אחר – נדחה, והחובה נשארת
+    expect((await setup(t, { email: alice.email, password: 'Chosen123' })).status).toBe(409);
+    // סיסמה חלשה – נדחה
+    expect((await setup(t, { email: newEmail, password: 'weak' })).status).toBe(400);
+    expect(psql(`select must_change_password from public.profiles where id = '${first.id}';`).trim()).toBe('t');
+
+    const ok = await setup(t, { email: newEmail.toUpperCase(), password: 'Chosen123' });
+    expect(ok.status).toBe(200);
+    expect(psql(`select email || '|' || must_change_password from public.profiles where id = '${first.id}';`).trim()).toBe(`${newEmail}|false`);
+    expect(psql(`select email from auth.users where id = '${first.id}';`).trim()).toBe(newEmail);
+    const fresh = await signIn(newEmail, 'Chosen123'); // הכתובת והסיסמה החדשות עובדות
+    expect(psql(`select count(*) from public.audit_log where action = 'first_setup_completed' and entity_id = '${first.id}';`).trim()).toBe('1');
+
+    // החלפת הסיסמה מנתקת את הכניסה הישנה (עם הסיסמה הזמנית)
+    expect((await setup(t, { email: `again${RUN}@example.test`, password: 'Chosen123' })).status).toBe(401);
+    // ואחרי שהושלמה – גם בכניסה חדשה אי אפשר להשתמש בה שוב
+    expect((await setup(await token(fresh), { email: `again${RUN}@example.test`, password: 'Chosen123' })).status).toBe(409);
   });
 });
 

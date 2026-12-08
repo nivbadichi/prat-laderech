@@ -449,11 +449,13 @@
     }
   },
 
-  // Server functions. Both check their own callers (a shared secret, an admin
-  // token, or a rate-limited password sign-in), so the gateway JWT check is off.
+  // Server functions. Each checks its own callers (a shared secret, the
+  // caller's own sign-in token, or a rate-limited password sign-in), so the
+  // gateway JWT check is off.
   "functions": {
     "dispatch": { "verify_jwt": false },
-    "login": { "verify_jwt": false }
+    "login": { "verify_jwt": false },
+    "first-setup": { "verify_jwt": false }
   },
 
   "edge_runtime": {
