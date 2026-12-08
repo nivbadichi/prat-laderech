@@ -16,7 +16,7 @@ import { fmtDateLong, fmtDateTime, nowIL, todayIL } from '../../lib/time';
 import type { Reservation } from '../../lib/types';
 
 const invalidateAll = (qc: ReturnType<typeof useQueryClient>) =>
-  ['reservations', 'blocks', 'sms', 'notifications'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  ['reservations', 'blocks', 'emails', 'notifications'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
 /** אישור בקשה. האנימציה מופעלת רק כאן, אחרי שהשרת החזיר הצלחה – פעם אחת לכל לחיצה מוצלחת. */
 export function useApprove(onConflict?: (e: AppError) => void) {
@@ -121,7 +121,7 @@ export function ReservationAdminModal({ reservation: r, open, onOpenChange, init
     >
       {reasonStep ? (
         <div className="grid gap-3 pt-1">
-          {mode === 'cancel' && <Notice tone="pending" className="text-sm">הרכב ישוחרר, והמבקש יקבל SMS שההזמנה בוטלה.</Notice>}
+          {mode === 'cancel' && <Notice tone="pending" className="text-sm">הרכב ישוחרר, והמבקש יקבל מייל והתראה שההזמנה בוטלה.</Notice>}
           <Field label={mode === 'reject' ? 'סיבת הדחייה' : 'סיבת הביטול'} htmlFor="reason" optional={mode === 'cancel'} error={reasonError} hint="הסיבה תופיע בהודעה למבקש.">
             <Textarea id="reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} invalid={!!reasonError} autoFocus />
           </Field>

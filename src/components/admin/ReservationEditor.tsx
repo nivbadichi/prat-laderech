@@ -91,7 +91,7 @@ export function ReservationEditor({ open, onOpenChange, reservation }: {
     onSuccess: () => {
       toast.success(editing ? 'ההזמנה עודכנה' : 'השריון נוצר ונשמר');
       requestId.current = crypto.randomUUID();
-      ['reservations', 'blocks', 'sms', 'notifications'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ['reservations', 'blocks', 'emails', 'notifications'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onOpenChange(false);
     },
     onError: (e) => setFailure(toAppError(e)),
@@ -120,7 +120,7 @@ export function ReservationEditor({ open, onOpenChange, reservation }: {
       onOpenChange={onOpenChange}
       wide
       title={editing ? 'עריכת הזמנה' : 'שריון ישיר'}
-      description={editing ? 'שינוי תאריך או שעות נבדק מחדש מול כל השריונים והטיפולים.' : 'ההזמנה נשמרת כמאושרת, ונשלח SMS עם הפרטים והנחיות ההחזרה.'}
+      description={editing ? 'שינוי תאריך או שעות נבדק מחדש מול כל השריונים והטיפולים.' : 'ההזמנה נשמרת כמאושרת. אם היא על שם משתמש רשום, יישלח אליו מייל עם הפרטים והנחיות ההחזרה.'}
       footer={
         <>
           <Button type="submit" form="reservation-editor" loading={save.isPending} icon={<Save className="size-4" aria-hidden />}>
@@ -147,7 +147,7 @@ export function ReservationEditor({ open, onOpenChange, reservation }: {
           <Field label="שם המבקש" htmlFor="requester" error={errors.requester}>
             <Input id="requester" maxLength={80} value={f.requester} onChange={set('requester')} invalid={!!errors.requester} />
           </Field>
-          <Field label="מספר טלפון ל-SMS" htmlFor="ed-phone" error={errors.phone}>
+          <Field label="מספר טלפון" htmlFor="ed-phone" error={errors.phone}>
             <Input id="ed-phone" type="tel" inputMode="tel" dir="ltr" className="text-right" value={f.phone} onChange={set('phone')} invalid={!!errors.phone} />
           </Field>
         </div>

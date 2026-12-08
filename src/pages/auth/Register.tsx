@@ -11,8 +11,8 @@ import { normalizeIlPhone } from '../../lib/phone';
 type Form = { full_name: string; phone: string; username: string; email: string; password: string; confirm: string };
 const empty: Form = { full_name: '', phone: '', username: '', email: '', password: '', confirm: '' };
 
-export const SMS_CONSENT_TEXT =
-  'אני מאשר/ת שמספר הטלפון ישמש לקבלת הודעות SMS תפעוליות על בקשות השימוש ברכב, אישורן או דחייתן, והוראות החזרת הרכב.';
+export const CONSENT_TEXT =
+  'אני מאשר/ת לקבל לכתובת המייל שלי הודעות תפעוליות על בקשות השימוש ברכב, אישורן או דחייתן, והוראות החזרת הרכב.';
 
 function validate(f: Form, consent: boolean): Partial<Record<keyof Form | 'consent', string>> {
   const e: Partial<Record<keyof Form | 'consent', string>> = {};
@@ -24,7 +24,7 @@ function validate(f: Form, consent: boolean): Partial<Record<keyof Form | 'conse
   const pw = passwordProblem(f.password);
   if (pw) e.password = pw;
   if (!e.password && f.password !== f.confirm) e.confirm = 'הסיסמאות אינן זהות';
-  if (!consent) e.consent = 'יש לאשר קבלת הודעות SMS תפעוליות כדי להשתמש במערכת';
+  if (!consent) e.consent = 'יש לאשר קבלת הודעות תפעוליות במייל כדי להשתמש במערכת';
   return e;
 }
 
@@ -87,7 +87,7 @@ export default function Register() {
         <Field label="שם מלא" htmlFor="full_name" error={errors.full_name}>
           <Input id="full_name" autoComplete="name" value={f.full_name} onChange={set('full_name')} invalid={!!errors.full_name} maxLength={80} />
         </Field>
-        <Field label="מספר טלפון נייד" htmlFor="phone" error={errors.phone} hint="ישמש לקבלת הודעות SMS על הבקשות שלך ועל החזרת הרכב.">
+        <Field label="מספר טלפון נייד" htmlFor="phone" error={errors.phone} hint="ישמש את מנהל המערכת ליצירת קשר בנוגע לבקשות שלך.">
           <Input id="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" className="text-right" placeholder="050-1234567" value={f.phone} onChange={set('phone')} invalid={!!errors.phone} />
         </Field>
         <Field label="שם משתמש" htmlFor="username" error={errors.username} hint="באנגלית, לדוגמה dana.cohen">
@@ -105,7 +105,7 @@ export default function Register() {
         <div>
           <Checkbox id="consent" checked={consent} onChange={setConsent}>
             <MessageSquareText className="me-1 inline size-4 text-brand" aria-hidden />
-            {SMS_CONSENT_TEXT}
+            {CONSENT_TEXT}
           </Checkbox>
           {errors.consent && <p role="alert" className="mt-1.5 text-sm text-rejected">{errors.consent}</p>}
         </div>

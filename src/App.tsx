@@ -29,7 +29,7 @@ const Requests = lazy(() => import('./pages/admin/Requests'));
 const Bookings = lazy(() => import('./pages/admin/Bookings'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 const MaintenancePage = lazy(() => import('./pages/admin/MaintenancePage'));
-const SmsPage = lazy(() => import('./pages/admin/SmsPage'));
+const EmailsPage = lazy(() => import('./pages/admin/EmailsPage'));
 const HistoryPage = lazy(() => import('./pages/admin/HistoryPage'));
 const AuditPage = lazy(() => import('./pages/admin/AuditPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
@@ -131,7 +131,8 @@ export const router = createBrowserRouter([
               { path: 'bookings', element: <Bookings /> },
               { path: 'users', element: <UsersPage /> },
               { path: 'maintenance', element: <MaintenancePage /> },
-              { path: 'sms', element: <SmsPage /> },
+              { path: 'emails', element: <EmailsPage /> },
+              { path: 'sms', element: <Navigate to="/admin/emails" replace /> },
               { path: 'history', element: <HistoryPage /> },
               { path: 'audit', element: <AuditPage /> },
               { path: 'settings', element: <SettingsPage /> },

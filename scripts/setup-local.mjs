@@ -1,6 +1,6 @@
 // הכנת סביבת פיתוח מקומית אחרי `npx supabase start`:
 //  - כותב .env.local לאפליקציה (כתובת ומפתח ציבורי של Supabase המקומי)
-//  - כותב supabase/functions/.env לפונקציות השרת (ספק SMS במצב פיתוח, סוד לשולח)
+//  - כותב supabase/functions/.env לפונקציות השרת (מיילים במצב פיתוח, סוד לשולח)
 //  - מחבר את מסד הנתונים לשולח ההודעות (pg_net) דרך private.app_config
 // אין כאן שום מפתח של סביבת Production.
 
@@ -34,9 +34,9 @@ let keep = [];
 if (existsSync(fnEnvPath)) {
   const prev = readFileSync(fnEnvPath, 'utf8');
   dispatchSecret = prev.match(/^DISPATCH_SECRET=(.+)$/m)?.[1] ?? dispatchSecret;
-  keep = prev.split(/\r?\n/).filter((l) => /^(SMS_|VAPID_|ALLOWED_ORIGIN)/.test(l));
+  keep = prev.split(/\r?\n/).filter((l) => /^(EMAIL_|GMAIL_|VAPID_|ALLOWED_ORIGIN|SITE_URL)/.test(l));
 }
-if (!keep.some((l) => l.startsWith('SMS_PROVIDER='))) keep.unshift('SMS_PROVIDER=log');
+if (!keep.some((l) => l.startsWith('EMAIL_PROVIDER='))) keep.unshift('EMAIL_PROVIDER=log');
 writeFileSync(
   fnEnvPath,
   ['# נוצר אוטומטית – סביבה מקומית בלבד', `DISPATCH_SECRET=${dispatchSecret}`, ...keep, ''].join('\n'),
@@ -54,5 +54,5 @@ execSync(`docker exec -i supabase_db_${projectId} psql -U postgres -d postgres -
 
 console.log('הסביבה המקומית מוכנה:');
 console.log(`  אפליקציה  → .env.local (${apiUrl})`);
-console.log(`  פונקציות → ${fnEnvPath} (SMS במצב פיתוח: לא נשלח באמת)`);
+console.log(`  פונקציות → ${fnEnvPath} (מיילים במצב פיתוח: לא נשלחים באמת)`);
 console.log('  מסד הנתונים מחובר לשולח ההודעות');

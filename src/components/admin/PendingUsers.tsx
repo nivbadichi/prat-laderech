@@ -39,7 +39,7 @@ export function PendingUsers({ users }: { users: Profile[] }) {
               <p className="text-sm text-ink-soft">
                 <span className="ltr">{u.username}</span> · <span className="ltr">{formatIlPhone(u.phone)}</span> · <span className="ltr break-all">{u.email}</span>
               </p>
-              <p className="text-xs text-ink-faint">נרשם/ה {timeAgo(u.created_at)} · {u.sms_consent ? 'אישר/ה SMS' : 'לא אישר/ה SMS'}</p>
+              <p className="text-xs text-ink-faint">נרשם/ה {timeAgo(u.created_at)} · {u.sms_consent ? 'אישר/ה הודעות במייל' : 'לא אישר/ה הודעות במייל'}</p>
             </div>
             <div className="flex gap-2">
               <Button size="sm" variant="success" loading={approve.isPending && approve.variables === u.id} icon={<Check className="size-4" aria-hidden />} onClick={() => approve.mutate(u.id)}>

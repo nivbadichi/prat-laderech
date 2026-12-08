@@ -12,7 +12,7 @@ export default function Guidelines() {
         <div className="p-5 sm:p-6">
           <GuidelinesList />
           <Notice className="mt-6" icon={<Info className="size-5" aria-hidden />}>
-            אותן הנחיות בדיוק נשלחות אליך ב-SMS כשההזמנה מאושרת. אם מנהל המערכת מעדכן אותן, הן מתעדכנות גם כאן וגם בהודעות הבאות.
+            אותן הנחיות בדיוק נשלחות אליך במייל כשההזמנה מאושרת. אם מנהל המערכת מעדכן אותן, הן מתעדכנות גם כאן וגם בהודעות הבאות.
           </Notice>
         </div>
       </Card>

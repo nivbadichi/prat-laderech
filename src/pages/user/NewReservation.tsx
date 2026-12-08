@@ -97,7 +97,7 @@ export default function NewReservation() {
               {fmtDateLong(created.date)}, <span className="ltr">{hhmm(created.pickup_time)}–{hhmm(created.return_time)}</span>
             </p>
             <Notice tone="pending" icon={<Clock3 className="size-5" aria-hidden />} className="mt-4 text-start">
-              הבקשה ממתינה לאישור המנהל. <strong className="font-semibold">זה עדיין לא אישור לשימוש ברכב.</strong> תקבל/י SMS והתראה ברגע שתתקבל החלטה.
+              הבקשה ממתינה לאישור המנהל. <strong className="font-semibold">זה עדיין לא אישור לשימוש ברכב.</strong> תקבל/י מייל והתראה ברגע שתתקבל החלטה.
             </Notice>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               <ButtonLink to="/reservations" variant="primary">להזמנות שלי</ButtonLink>
@@ -124,7 +124,7 @@ export default function NewReservation() {
       <PageHeader title="שריון רכב חדש 🚗" sub="ממלאים את הפרטים, והבקשה נשלחת למנהל לאישור." />
       {!canRequest && (
         <Notice tone="pending" className="mb-4">
-          לפני שליחת בקשה צריך מספר נייד תקין ואישור לקבלת הודעות SMS.{' '}
+          לפני שליחת בקשה צריך מספר נייד תקין ואישור לקבלת הודעות במייל.{' '}
           <Link to="/profile" className="font-medium underline underline-offset-4">לעדכון בפרופיל</Link>
         </Notice>
       )}
@@ -174,7 +174,7 @@ export default function NewReservation() {
         <Button type="submit" size="lg" block loading={submit.isPending} disabled={!canRequest} icon={<Send className="size-5 -scale-x-100" aria-hidden />} className="min-h-14 text-[17px]">
           שליחת הבקשה
         </Button>
-        <p className="-mt-2 text-center text-sm text-ink-soft">הבקשה תגיע למנהל. תקבל/י SMS שהיא התקבלה, ו-SMS נוסף אחרי ההחלטה.</p>
+        <p className="-mt-2 text-center text-sm text-ink-soft">הבקשה תגיע למנהל. תקבל/י מייל שהיא התקבלה, ומייל נוסף אחרי ההחלטה.</p>
       </form>
     </div>
   );

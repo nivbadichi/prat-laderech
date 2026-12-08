@@ -5,7 +5,7 @@ import { ButtonLink, Card, CardHeader, Notice, Spinner } from '../../components/
 import { VehicleStatusCard } from '../../components/VehicleStatusCard';
 import { PendingUsers } from '../../components/admin/PendingUsers';
 import { RequestCard } from '../../components/admin/RequestCard';
-import { useAdminReservations, useBlocks, useMaintenance, useProfiles, useSms } from '../../lib/queries';
+import { useAdminReservations, useBlocks, useMaintenance, useProfiles, useEmails } from '../../lib/queries';
 import { useDispatchStatus } from '../../lib/dispatch';
 import { addDays, fmtDateLong, hhmm, todayIL } from '../../lib/time';
 import { MAINTENANCE_CATEGORY } from '../../lib/labels';
@@ -32,7 +32,7 @@ export default function Dashboard() {
   const upcoming = useAdminReservations('upcoming', { from: today });
   const maint = useMaintenance('upcoming', { from: today });
   const profiles = useProfiles();
-  const failed = useSms('failed');
+  const failed = useEmails('failed');
   const status = useDispatchStatus();
   const blocks = useBlocks(today, addDays(today, 366));
 
@@ -50,15 +50,15 @@ export default function Dashboard() {
         <ButtonLink to="/admin/bookings?new=1" icon={<Plus className="size-5" aria-hidden />}>שריון ישיר</ButtonLink>
       </div>
 
-      {status.data && !status.data.sms.configured && (
+      {status.data && !status.data.email.configured && (
         <Notice tone="pending" icon={<MessageSquareWarning className="size-5" aria-hidden />}>
-          ספק SMS עדיין לא הוגדר, ולכן הודעות SMS לא נשלחות. ההתראות בתוך המערכת ממשיכות לעבוד.{' '}
-          <Link to="/admin/sms" className="-my-2 inline-block py-2 font-medium underline underline-offset-4">לפרטים</Link>
+          שליחת המיילים לעובדים עדיין לא מחוברת, ולכן מיילים לא יוצאים. ההתראות באתר ובטלפון ממשיכות לעבוד.{' '}
+          <Link to="/admin/emails" className="-my-2 inline-block py-2 font-medium underline underline-offset-4">לפרטים</Link>
         </Notice>
       )}
       {(failed.data?.length ?? 0) > 0 && (
         <Notice tone="rejected" icon={<MessageSquareWarning className="size-5" aria-hidden />}>
-          {failed.data!.length} הודעות SMS נכשלו. <Link to="/admin/sms" className="-my-2 inline-block py-2 font-medium underline underline-offset-4">לבדיקה ולניסיון חוזר</Link>
+          {failed.data!.length} מיילים לא נשלחו. <Link to="/admin/emails" className="-my-2 inline-block py-2 font-medium underline underline-offset-4">לבדיקה ולניסיון חוזר</Link>
         </Notice>
       )}
 

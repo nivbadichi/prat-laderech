@@ -14,8 +14,8 @@ const svc = serviceClient();
 let alice: { client: SupabaseClient; id: string; email: string; username: string };
 let bob: { client: SupabaseClient; id: string; email: string; username: string };
 
-async function smsFor(reservationId: string) {
-  const { data } = await svc.from('sms_outbox').select('*').eq('reservation_id', reservationId).order('created_at');
+async function emailsFor(reservationId: string) {
+  const { data } = await svc.from('email_outbox').select('*').eq('reservation_id', reservationId).order('created_at');
   return data ?? [];
 }
 
@@ -86,7 +86,7 @@ describe('משתמשים והרשאות', () => {
   it('6. משתמש רגיל אינו קורא פרטים של משתמש אחר דרך ה-API', async () => {
     const { data: profiles } = await alice.client.from('profiles').select('id, phone');
     expect(profiles!.map((p) => p.id)).toEqual([alice.id]);
-    for (const table of ['sms_outbox', 'sms_attempts', 'audit_log', 'maintenance', 'reservation_history']) {
+    for (const table of ['email_outbox', 'email_attempts', 'audit_log', 'maintenance', 'reservation_history']) {
       const { data } = await alice.client.from(table).select('*');
       expect(data, table).toEqual([]);
     }
@@ -99,7 +99,7 @@ describe('משתמשים והרשאות', () => {
   it('6b. שם משתמש→דוא"ל ותור השליחה אינם נגישים מהדפדפן', async () => {
     const r1 = await alice.client.rpc('auth_resolve_email', { p_username: 'admin' });
     expect(r1.error).not.toBeNull();
-    const r2 = await alice.client.rpc('sms_claim_batch', { p_limit: 5 });
+    const r2 = await alice.client.rpc('email_claim_batch', { p_limit: 5 });
     expect(r2.error).not.toBeNull();
     const r3 = await alice.client.rpc('bootstrap_admin', { p_user_id: alice.id });
     expect(r3.error).not.toBeNull();
@@ -110,7 +110,7 @@ describe('שריון רכב', () => {
   let day: string;
   let req1: { id: string };
 
-  it('8–11. בקשה נשמרת כממתינה, המנהל מקבל התראה והמבקש מקבל SMS שאינו אישור', async () => {
+  it('8–11. בקשה נשמרת כממתינה, המנהל מקבל התראה והמבקש מקבל מייל שאינו אישור', async () => {
     day = freeDay();
     const { data, error } = await alice.client.rpc('submit_reservation_request', request(day, '09:00', '12:00'));
     expect(error).toBeNull();
@@ -123,12 +123,14 @@ describe('שריון רכב', () => {
     const { data: notes } = await admin.from('notifications').select('*').eq('reservation_id', data.id);
     expect(notes!.some((n) => n.type === 'reservation_requested')).toBe(true);
 
-    const sms = await smsFor(data.id);
-    expect(sms).toHaveLength(1);
-    expect(sms[0].message_type).toBe('request_received');
-    expect(sms[0].message_content).toContain('התקבלה וממתינה לאישור');
-    expect(sms[0].message_content).toContain('אין לראות בהודעה זו אישור לשימוש ברכב');
-    expect(sms[0].message_content).toContain(fmtDate(day));
+    const mail = await emailsFor(data.id);
+    expect(mail).toHaveLength(1);
+    expect(mail[0].message_type).toBe('request_received');
+    expect(mail[0].message_content).toContain('התקבלה וממתינה לאישור');
+    expect(mail[0].message_content).toContain('אין לראות בהודעה זו אישור לשימוש ברכב');
+    expect(mail[0].message_content).toContain(fmtDate(day));
+    expect(mail[0].recipient_email).toBe(alice.email);
+    expect(mail[0].subject).toContain('התקבלה וממתינה לאישור');
   });
 
   it('לחיצה כפולה על "שלח" יוצרת בקשה אחת', async () => {
@@ -165,15 +167,15 @@ describe('שריון רכב', () => {
     expect(data!.status).toBe('pending');
   });
 
-  it('12–18. מנהל מאשר, וה-SMS כולל תאריך, שעות, חותם, מקום החזרה, דלק וניקיון', async () => {
+  it('12–18. מנהל מאשר, והמייל כולל תאריך, שעות, חותם, מקום החזרה, דלק וניקיון', async () => {
     const { data, error } = await admin.rpc('approve_reservation', { p_id: req1.id });
     expect(error).toBeNull();
     expect(data.status).toBe('approved');
     expect(data.decided_by).toBeTruthy();
 
-    const sms = (await smsFor(req1.id)).find((s) => s.message_type === 'approved');
-    expect(sms).toBeTruthy();
-    const text: string = sms.message_content;
+    const mail = (await emailsFor(req1.id)).find((s) => s.message_type === 'approved');
+    expect(mail).toBeTruthy();
+    const text: string = mail.message_content;
     expect(text).toContain('אושרה');
     expect(text).toContain(`תאריך: ${fmtDate(day)}`);
     expect(text).toContain('09:00–12:00');
@@ -182,16 +184,17 @@ describe('שריון רכב', () => {
     expect(text).toContain('מיכל מלא (סולר)');
     expect(text).toContain('נקי ומסודר');
     expect(text).toContain('נעול ושכל הציוד הוחזר');
-    expect(sms.segments).toBeGreaterThan(1);
+    expect(mail.recipient_email).toBe(alice.email);
+    expect(mail.subject).toBe(`הזמנת הרכב אושרה – ${fmtDate(day)}, 09:00–12:00`);
 
     const { data: notes } = await alice.client.from('notifications').select('*').eq('reservation_id', req1.id);
     expect(notes!.some((n) => n.type === 'reservation_approved')).toBe(true);
   });
 
-  it('29. לחיצה כפולה על אישור אינה יוצרת SMS כפול', async () => {
+  it('29. לחיצה כפולה על אישור אינה יוצרת מייל כפול', async () => {
     const again = await admin.rpc('approve_reservation', { p_id: req1.id });
     expect(again.error?.hint).toBe('ALREADY_DECIDED');
-    const approved = (await smsFor(req1.id)).filter((s) => s.message_type === 'approved');
+    const approved = (await emailsFor(req1.id)).filter((s) => s.message_type === 'approved');
     expect(approved).toHaveLength(1);
   });
 
@@ -222,8 +225,8 @@ describe('שריון רכב', () => {
     expect(detail.requester_name).toContain('alice');
     expect(detail.start_time).toBe('10:00');
 
-    // 28. ה-SMS של אישור לא נוצר כשהאישור נכשל
-    expect((await smsFor(b.data.id)).filter((s) => s.message_type === 'approved')).toHaveLength(0);
+    // 28. מייל האישור לא נוצר כשהאישור נכשל
+    expect((await emailsFor(b.data.id)).filter((s) => s.message_type === 'approved')).toHaveLength(0);
     const { data: still } = await svc.from('reservations').select('status').eq('id', b.data.id).single();
     expect(still!.status).toBe('pending');
     await admin.rpc('reject_reservation', { p_id: b.data.id, p_reason: 'המועד כבר תפוס' });
@@ -241,7 +244,7 @@ describe('שריון רכב', () => {
     await bob.client.rpc('cancel_my_request', { p_id: b.data.id });
   });
 
-  it('19–20. דחייה מחייבת סיבה, וה-SMS כולל את הסיבה', async () => {
+  it('19–20. דחייה מחייבת סיבה, והמייל כולל את הסיבה', async () => {
     const d = freeDay();
     const { data: r } = await bob.client.rpc('submit_reservation_request', request(d, '07:00', '08:00'));
     const noReason = await admin.rpc('reject_reservation', { p_id: r.id, p_reason: ' ' });
@@ -249,25 +252,25 @@ describe('שריון רכב', () => {
     const { data, error } = await admin.rpc('reject_reservation', { p_id: r.id, p_reason: 'הרכב בשימוש מבצעי' });
     expect(error).toBeNull();
     expect(data.status).toBe('rejected');
-    const sms = (await smsFor(r.id)).find((s) => s.message_type === 'rejected');
-    expect(sms.message_content).toContain('נדחתה');
-    expect(sms.message_content).toContain('סיבה: הרכב בשימוש מבצעי');
+    const mail = (await emailsFor(r.id)).find((s) => s.message_type === 'rejected');
+    expect(mail.message_content).toContain('נדחתה');
+    expect(mail.message_content).toContain('סיבה: הרכב בשימוש מבצעי');
   });
 
-  it('21. משתמש מבטל בקשה ממתינה (בלי SMS נוסף), ולא יכול לבטל הזמנה שאושרה', async () => {
+  it('21. משתמש מבטל בקשה ממתינה (בלי מייל נוסף), ולא יכול לבטל הזמנה שאושרה', async () => {
     const d = freeDay();
     const { data: r } = await bob.client.rpc('submit_reservation_request', request(d, '07:00', '08:00'));
     const { data, error } = await bob.client.rpc('cancel_my_request', { p_id: r.id });
     expect(error).toBeNull();
     expect(data.status).toBe('cancelled');
-    expect(await smsFor(r.id)).toHaveLength(1); // רק "התקבלה"
+    expect(await emailsFor(r.id)).toHaveLength(1); // רק "התקבלה"
     const notMine = await bob.client.rpc('cancel_my_request', { p_id: req1.id });
     expect(notMine.error?.message).toBe('הבקשה לא נמצאה');
     const approvedOwn = await alice.client.rpc('cancel_my_request', { p_id: req1.id });
     expect(approvedOwn.error?.message).toContain('ניתן לבטל רק בקשה שממתינה');
   });
 
-  it('22. מנהל יוצר שריון ישיר – נבדקת התנגשות ונשלח SMS', async () => {
+  it('22. מנהל יוצר שריון ישיר – נבדקת התנגשות ונשלח מייל', async () => {
     const d = freeDay();
     const body = {
       p_user_id: bob.id, p_requester_name: null, p_phone: null, p_vehicle_signed_to_name: 'יוסי לוי',
@@ -279,15 +282,30 @@ describe('שריון רכב', () => {
     expect(error).toBeNull();
     expect(data.status).toBe('approved');
     expect(data.source).toBe('direct');
-    const sms = (await smsFor(data.id)).find((s) => s.message_type === 'approved');
-    expect(sms.message_content).toContain('חתום על שם: יוסי לוי');
-    expect(sms.recipient_phone).toBe('+972527654321');
+    const mail = (await emailsFor(data.id)).find((s) => s.message_type === 'approved');
+    expect(mail.message_content).toContain('חתום על שם: יוסי לוי');
+    expect(mail.recipient_email).toBe(bob.email);
 
     const clash = await admin.rpc('create_direct_reservation', { ...body, p_pickup_time: '14:00', p_return_time: '16:00', p_client_request_id: crypto.randomUUID() });
     expect(clash.error?.code).toBe('PT409');
     // מועד שמתחיל בדיוק כשההזמנה הקודמת מסתיימת – מותר
     const touch = await admin.rpc('create_direct_reservation', { ...body, p_pickup_time: '15:00', p_return_time: '16:00', p_client_request_id: crypto.randomUUID() });
     expect(touch.error).toBeNull();
+  });
+
+  it('22b. שריון ישיר לאדם בלי חשבון: אין כתובת מייל, ולכן אין מייל – והסיבה נרשמת ביומן', async () => {
+    const d = freeDay();
+    const { data, error } = await admin.rpc('create_direct_reservation', {
+      p_user_id: null, p_requester_name: 'אורח חיצוני', p_phone: '052-765-4321', p_vehicle_signed_to_name: null,
+      p_date: d, p_pickup_time: '08:00', p_return_time: '09:00', p_purpose: 'איסוף אורח',
+      p_approver_name: 'דנה כהן', p_approver_rank_role: 'רס"ן', p_notes: null, p_admin_notes: null,
+      p_client_request_id: crypto.randomUUID(),
+    });
+    expect(error).toBeNull();
+    expect(await emailsFor(data.id)).toHaveLength(0);
+    const { data: log } = await admin.from('audit_log').select('action, details').eq('entity_id', data.id).eq('action', 'email_skipped');
+    expect(log).toHaveLength(1);
+    expect(log![0].details.reason).toBe('no_email');
   });
 
   it('24–25. טיפול וחסימה: לא חופפים להזמנה מאושרת, והזמנה לא חופפת לטיפול', async () => {
@@ -355,7 +373,7 @@ describe('שריון רכב', () => {
     psql(`delete from public.availability_blocks where day = '${d}';`);
   });
 
-  it('27. עריכת הזמנה בודקת מחדש זמינות, ושינוי מועד שולח SMS מעודכן', async () => {
+  it('27. עריכת הזמנה בודקת מחדש זמינות, ושינוי מועד שולח מייל מעודכן', async () => {
     const d = freeDay();
     const a = await admin.rpc('create_direct_reservation', {
       p_user_id: alice.id, p_requester_name: null, p_phone: null, p_vehicle_signed_to_name: null,
@@ -386,7 +404,7 @@ describe('שריון רכב', () => {
     expect(moved.data.revision).toBe(2);
     const { data: block } = await svc.from('availability_blocks').select('*').eq('id', moved.data.occupancy_id).single();
     expect(block!.start_time).toBe('09:00:00');
-    const updated = (await smsFor(ok.data.id)).find((s) => s.message_type === 'updated');
+    const updated = (await emailsFor(ok.data.id)).find((s) => s.message_type === 'updated');
     expect(updated.message_content).toContain('09:00–11:00');
     const { data: hist } = await admin.from('reservation_history').select('*').eq('reservation_id', ok.data.id);
     expect(hist!.length).toBeGreaterThanOrEqual(2);
@@ -398,27 +416,27 @@ describe('שריון רכב', () => {
     expect(data.occupancy_id).toBeNull();
     const { data: blocks } = await svc.from('availability_blocks').select('*').eq('day', day);
     expect(blocks).toEqual([]);
-    const sms = (await smsFor(req1.id)).find((s) => s.message_type === 'cancelled');
-    expect(sms.message_content).toContain('בוטלה');
-    expect(sms.message_content).toContain('סיבה: שינוי בתוכנית');
+    const mail = (await emailsFor(req1.id)).find((s) => s.message_type === 'cancelled');
+    expect(mail.message_content).toContain('בוטלה');
+    expect(mail.message_content).toContain('סיבה: שינוי בתוכנית');
     // המועד שהתפנה ניתן להזמנה
     const again = await bob.client.rpc('submit_reservation_request', request(day, '09:00', '12:00'));
     expect(again.error).toBeNull();
   });
 });
 
-describe('SMS והתראות', () => {
+describe('מיילים והתראות', () => {
   it('30–31. שולח ההודעות מעבד את התור (הפעלה מיידית מהמסד) והסטטוס מתעדכן ל"נשלח"', async () => {
     const d = freeDay();
     const { data: r } = await alice.client.rpc('submit_reservation_request', request(d, '16:00', '17:00'));
     const sent = await waitFor(async () => {
-      const [m] = await smsFor(r.id);
+      const [m] = await emailsFor(r.id);
       return m?.status === 'sent' ? m : null;
     }, 20_000);
     expect(sent.provider).toBe('log');
     expect(sent.provider_message_id).toMatch(/^log-/);
     expect(sent.attempt_count).toBe(1);
-    const { data: attempts } = await svc.from('sms_attempts').select('*').eq('outbox_id', sent.id);
+    const { data: attempts } = await svc.from('email_attempts').select('*').eq('outbox_id', sent.id);
     expect(attempts).toHaveLength(1);
     expect(attempts![0].success).toBe(true);
   });
@@ -426,34 +444,34 @@ describe('SMS והתראות', () => {
   it('32–33, 36–37. הודעה שנכשלה נשמרת, נשלחת שוב בלי כפילות, וההזמנה נשארת מאושרת', async () => {
     const d = freeDay();
     const { data: r } = await alice.client.rpc('submit_reservation_request', request(d, '18:00', '19:00'));
-    await waitFor(async () => (await smsFor(r.id))[0]?.status === 'sent');
-    // מאשרים ותופסים את ההודעה לפני השולח, ומדמים כישלון סופי מהספק
+    await waitFor(async () => (await emailsFor(r.id))[0]?.status === 'sent');
+    // מאשרים ותופסים את ההודעה לפני השולח, ומדמים כישלון סופי מ-Gmail
     psql(`update private.app_config set value = value || '-off' where key = 'dispatch_url';`);
     try {
       await admin.rpc('approve_reservation', { p_id: r.id });
-      const { data: claimed } = await svc.rpc('sms_claim_batch', { p_limit: 10 });
+      const { data: claimed } = await svc.rpc('email_claim_batch', { p_limit: 10 });
       const mine = claimed!.find((m: { reservation_id: string }) => m.reservation_id === r.id);
       for (const m of claimed!) {
-        if (m.id !== mine.id) await svc.rpc('sms_complete', { p_id: m.id, p_success: true, p_provider: 'log', p_provider_message_id: 'x', p_error: null });
+        if (m.id !== mine.id) await svc.rpc('email_complete', { p_id: m.id, p_success: true, p_provider: 'log', p_provider_message_id: 'x', p_error: null });
       }
-      await svc.rpc('sms_complete', { p_id: mine.id, p_success: false, p_provider: 'log', p_provider_message_id: null, p_error: 'מספר חסום', p_retryable: false });
-      const failed = (await smsFor(r.id)).find((s) => s.message_type === 'approved');
+      await svc.rpc('email_complete', { p_id: mine.id, p_success: false, p_provider: 'log', p_provider_message_id: null, p_error: 'הכתובת נדחתה', p_retryable: false });
+      const failed = (await emailsFor(r.id)).find((s) => s.message_type === 'approved');
       expect(failed.status).toBe('failed');
-      expect(failed.last_error).toBe('מספר חסום');
+      expect(failed.last_error).toBe('הכתובת נדחתה');
       const { data: res } = await svc.from('reservations').select('status').eq('id', r.id).single();
       expect(res!.status).toBe('approved'); // 37
 
       // 36. המנהל רואה את הכישלון; משתמש רגיל לא
-      const { data: seen } = await admin.from('sms_outbox').select('status, last_error').eq('id', failed.id).single();
+      const { data: seen } = await admin.from('email_outbox').select('status, last_error').eq('id', failed.id).single();
       expect(seen!.status).toBe('failed');
-      expect((await alice.client.from('sms_outbox').select('*').eq('id', failed.id)).data).toEqual([]);
-      const { data: adminNote } = await admin.from('notifications').select('*').eq('type', 'sms_failed').eq('reservation_id', r.id);
+      expect((await alice.client.from('email_outbox').select('*').eq('id', failed.id)).data).toEqual([]);
+      const { data: adminNote } = await admin.from('notifications').select('*').eq('type', 'email_failed').eq('reservation_id', r.id);
       expect(adminNote!.length).toBeGreaterThan(0);
 
       // 33. שליחה חוזרת: לחיצה כפולה מחזירה לתור פעם אחת בלבד
       const [x, y] = await Promise.all([
-        admin.rpc('retry_sms', { p_id: failed.id }),
-        admin.rpc('retry_sms', { p_id: failed.id }),
+        admin.rpc('retry_email', { p_id: failed.id }),
+        admin.rpc('retry_email', { p_id: failed.id }),
       ]);
       expect([x, y].filter((q) => !q.error)).toHaveLength(1);
     } finally {
@@ -461,15 +479,15 @@ describe('SMS והתראות', () => {
     }
     psql(`select private.kick_dispatcher();`);
     const done = await waitFor(async () => {
-      const m = (await smsFor(r.id)).find((s) => s.message_type === 'approved');
+      const m = (await emailsFor(r.id)).find((s) => s.message_type === 'approved');
       return m?.status === 'sent' ? m : null;
     }, 20_000);
     expect(done.attempt_count).toBe(2);
-    const { data: attempts } = await svc.from('sms_attempts').select('*').eq('outbox_id', done.id).order('attempt_no');
+    const { data: attempts } = await svc.from('email_attempts').select('*').eq('outbox_id', done.id).order('attempt_no');
     expect(attempts!.map((a) => a.success)).toEqual([false, true]);
     const { data: log } = await admin.from('audit_log').select('action').eq('entity_id', done.id);
     const actions = log!.map((l) => l.action);
-    expect(actions).toEqual(expect.arrayContaining(['sms_queued', 'sms_failed', 'sms_retry', 'sms_sent']));
+    expect(actions).toEqual(expect.arrayContaining(['email_queued', 'email_failed', 'email_retry', 'email_sent']));
   });
 
   it('34–35. ההודעות לוקחות את ההנחיות העדכניות מהגדרות הרכב', async () => {
@@ -486,9 +504,9 @@ describe('SMS והתראות', () => {
       const d = freeDay();
       const { data: r } = await alice.client.rpc('submit_reservation_request', request(d, '06:00', '07:00'));
       await admin.rpc('approve_reservation', { p_id: r.id });
-      const sms = (await smsFor(r.id)).find((s) => s.message_type === 'approved');
-      expect(sms.message_content).toContain('חניון B ליד שער 3');
-      expect(sms.message_content).toContain('להשאיר את המפתח בתיבה');
+      const mail = (await emailsFor(r.id)).find((s) => s.message_type === 'approved');
+      expect(mail.message_content).toContain('חניון B ליד שער 3');
+      expect(mail.message_content).toContain('להשאיר את המפתח בתיבה');
       const { data: log } = await admin.from('audit_log').select('*').eq('action', 'vehicle_settings_updated').order('created_at', { ascending: false }).limit(1);
       expect(log![0].details.after.return_location).toBe('חניון B ליד שער 3');
     } finally {
@@ -500,17 +518,19 @@ describe('SMS והתראות', () => {
     }
   });
 
-  it('38. ללא ספק SMS: ההודעות מסומנות כנכשלו עם הסבר, והמערכת ממשיכה לעבוד', async () => {
+  it('38. בלי סיסמת Gmail: המיילים מסומנים כנכשלו עם הסבר, והמערכת ממשיכה לעבוד', async () => {
     const d = freeDay();
     psql(`update private.app_config set value = value || '-off' where key = 'dispatch_url';`);
+    // הפעלות של השולח שכבר יצאו לפני הכיבוי עלולות לתפוס את המייל החדש – מחכים שיסתיימו
+    await sleep(2500);
     try {
       const { data: r, error } = await alice.client.rpc('submit_reservation_request', request(d, '20:00', '21:00'));
       expect(error).toBeNull();
-      const { data: n } = await svc.rpc('sms_mark_unconfigured');
+      const { data: n } = await svc.rpc('email_mark_unconfigured');
       expect(n).toBeGreaterThanOrEqual(1);
-      const [m] = await smsFor(r.id);
+      const [m] = await emailsFor(r.id);
       expect(m.status).toBe('failed');
-      expect(m.last_error).toContain('ספק SMS לא הוגדר');
+      expect(m.last_error).toContain('שליחת המיילים עדיין לא הוגדרה');
       const { data: notes } = await alice.client.from('notifications').select('*').eq('reservation_id', r.id);
       expect(notes!.length).toBeGreaterThan(0);
     } finally {
@@ -521,11 +541,17 @@ describe('SMS והתראות', () => {
   it('מצב השולח מוצג למנהל בלבד', async () => {
     const { data, error } = await admin.functions.invoke('dispatch', { body: { action: 'status' } });
     expect(error).toBeNull();
-    expect(data.sms.configured).toBe(true);
-    expect(data.sms.provider).toBe('log');
+    expect(data.email.configured).toBe(true);
+    expect(data.email.provider).toBe('log');
+    expect(data.email.devMode).toBe(true);
     expect(data.push.configured).toBe(true);
     const denied = await alice.client.functions.invoke('dispatch', { body: { action: 'status' } });
     expect(denied.error).not.toBeNull();
+    const check = await admin.functions.invoke('dispatch', { body: { action: 'email_check' } });
+    expect(check.error).toBeNull();
+    expect(check.data).toEqual({ ok: true, step: 'log' });
+    const checkDenied = await alice.client.functions.invoke('dispatch', { body: { action: 'email_check' } });
+    expect(checkDenied.error).not.toBeNull();
   });
 });
 

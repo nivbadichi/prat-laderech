@@ -1,9 +1,11 @@
-// מצב שולח ההודעות (SMS ו-Push) – נבדק בשרת, למנהל בלבד. אין כאן שום מפתח.
+// מצב שולח ההודעות (מיילים ו-Push) – נבדק בשרת, למנהל בלבד. אין כאן שום מפתח.
 import { useQuery } from '@tanstack/react-query';
 import { functionsUrl, supabase, SUPABASE_ANON_KEY } from './supabase';
 
 export type DispatchStatus = {
-  sms: { configured: true; provider: string; devMode: boolean } | { configured: false; provider: string | null; missing: string[] };
+  email:
+    | { configured: true; provider: string; sender: string; devMode: boolean }
+    | { configured: false; provider: string | null; missing: string[] };
   push: { configured: boolean; missing: string[] };
   dispatchSecretSet: boolean;
 };
@@ -26,6 +28,10 @@ async function call(body: unknown) {
 export function useDispatchStatus() {
   return useQuery({ queryKey: ['dispatch-status'], queryFn: () => call({ action: 'status' }) as Promise<DispatchStatus>, staleTime: 60_000, retry: 0 });
 }
+
+/** בדיקת חיבור ל-Gmail (התחברות בלבד, בלי לשלוח דבר) */
+export const checkEmailConnection = () =>
+  call({ action: 'email_check' }) as Promise<{ ok: boolean; step: string; error?: string }>;
 
 /** הפעלה מיידית של השולח (למשל אחרי ניסיון חוזר) – בנוסף להפעלה האוטומטית מהמסד */
 export const runDispatch = () => call({}).catch(() => null);

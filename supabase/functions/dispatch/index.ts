@@ -1,14 +1,16 @@
-// שולח ההודעות: מעבד את תור ה-SMS ואת התראות ה-Web Push.
+// שולח ההודעות: מעבד את תור המיילים לעובדים ואת התראות ה-Web Push.
 // מופעל (1) על ידי מסד הנתונים מיד אחרי שינוי (pg_net), (2) כל דקה (pg_cron),
-// (3) על ידי מנהל מהממשק ("שלח עכשיו" / בדיקת מצב).
+// (3) על ידי מנהל מהממשק ("שלח עכשיו" / בדיקת מצב / בדיקת חיבור).
 // הרשאה: כותרת x-dispatch-secret זהה ל-DISPATCH_SECRET, או טוקן של מנהל פעיל.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 import { env, json, preflight, safeEqual, serviceKey } from '../_shared/http.ts';
-import { getSmsProvider } from '../_shared/sms.ts';
+import { checkEmailConnection, composeEmail, fixTimeRanges, getEmailProvider } from '../_shared/email.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+// כתובת האתר לקישור שבתחתית כל מייל
+const siteUrl = env('SITE_URL') ?? 'https://prat-laderech.vercel.app';
 
 type Caller = 'system' | 'admin';
 
@@ -38,35 +40,46 @@ function pushConfig() {
 }
 
 function status() {
-  const sms = getSmsProvider();
+  const email = getEmailProvider();
   const push = pushConfig();
   return {
-    sms: sms.configured
-      ? { configured: true, provider: sms.provider.name, devMode: sms.provider.name === 'log' }
-      : { configured: false, provider: sms.name, missing: sms.missing },
+    email: email.configured
+      ? { configured: true, provider: email.provider.name, sender: email.sender, devMode: email.provider.name === 'log' }
+      : { configured: false, provider: email.name, missing: email.missing },
     push: { configured: push.missing.length === 0, missing: push.missing },
     dispatchSecretSet: Boolean(env('DISPATCH_SECRET')),
   };
 }
 
-async function processSms(db: SupabaseClient) {
-  const lookup = getSmsProvider();
+function messageId(idempotencyKey: string): string {
+  return `${idempotencyKey.replace(/[^A-Za-z0-9.-]/g, '-')}@prat-laderech.app`;
+}
+
+async function processEmail(db: SupabaseClient) {
+  const lookup = getEmailProvider();
   if (!lookup.configured) {
-    const { data, error } = await db.rpc('sms_mark_unconfigured');
+    const { data, error } = await db.rpc('email_mark_unconfigured');
     if (error) throw error;
     return { configured: false, markedFailed: data ?? 0 };
   }
   const provider = lookup.provider;
   let sent = 0;
   let failed = 0;
-  // עד 3 סבבים של 10 הודעות בכל הפעלה
+  // עד 3 סבבים של 10 מיילים בכל הפעלה
   for (let round = 0; round < 3; round++) {
-    const { data: batch, error } = await db.rpc('sms_claim_batch', { p_limit: 10 });
+    const { data: batch, error } = await db.rpc('email_claim_batch', { p_limit: 10 });
     if (error) throw error;
     if (!batch || batch.length === 0) break;
     for (const msg of batch) {
-      const result = await provider.send(msg.recipient_phone, msg.message_content, msg.idempotency_key);
-      const { error: completeError } = await db.rpc('sms_complete', {
+      const { text, html } = composeEmail(msg.message_content, siteUrl);
+      const result = await provider.send({
+        to: msg.recipient_email,
+        subject: fixTimeRanges(msg.subject),
+        text,
+        html,
+        messageId: messageId(msg.idempotency_key),
+      });
+      const { error: completeError } = await db.rpc('email_complete', {
         p_id: msg.id,
         p_success: result.ok,
         p_provider: provider.name,
@@ -74,7 +87,7 @@ async function processSms(db: SupabaseClient) {
         p_error: result.ok ? null : result.error,
         p_retryable: result.ok ? true : result.retryable,
       });
-      if (completeError) console.error('sms_complete failed', msg.id, completeError.message);
+      if (completeError) console.error('email_complete failed', msg.id, completeError.message);
       result.ok ? sent++ : failed++;
     }
   }
@@ -126,11 +139,12 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => ({}));
   if (body?.action === 'status') return json(status());
+  if (body?.action === 'email_check') return json(await checkEmailConnection());
 
   try {
-    const sms = await processSms(db);
+    const email = await processEmail(db);
     const push = await processPush(db);
-    return json({ ok: true, sms, push });
+    return json({ ok: true, email, push });
   } catch (e) {
     console.error('dispatch failed', e);
     return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 500);

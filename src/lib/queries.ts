@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 import { read, rpc } from './rpc';
 import { addDays, ilMidnightUtc } from './time';
 import type {
-  AppNotification, AuditEntry, Block, Maintenance, Profile, Reservation, SmsAttempt, SmsMessage, VehicleSettings,
+  AppNotification, AuditEntry, Block, Maintenance, Profile, Reservation, EmailAttempt, EmailMessage, VehicleSettings,
 } from './types';
 
 export const qk = {
@@ -17,8 +17,8 @@ export const qk = {
   guidelines: ['guidelines'] as const,
   maintenance: (scope: string) => ['maintenance', scope] as const,
   profiles: ['profiles'] as const,
-  sms: (filter: string) => ['sms', filter] as const,
-  smsAttempts: (id: string) => ['sms', 'attempts', id] as const,
+  emails: (filter: string) => ['emails', filter] as const,
+  emailAttempts: (id: string) => ['emails', 'attempts', id] as const,
   audit: (filter: unknown) => ['audit', filter] as const,
   history: (id: string) => ['reservations', 'history', id] as const,
 };
@@ -69,7 +69,7 @@ export function useSettings() {
   });
 }
 
-/** אותן שורות שנכנסות להודעת ה-SMS – מקור יחיד */
+/** אותן שורות שנכנסות למייל האישור – מקור יחיד */
 export function useGuidelines() {
   return useQuery({ queryKey: qk.guidelines, queryFn: () => rpc<string[]>('return_guideline_lines') });
 }
@@ -111,22 +111,22 @@ export function useProfiles(enabled = true) {
   });
 }
 
-export function useSms(filter: string) {
+export function useEmails(filter: string) {
   return useQuery({
-    queryKey: qk.sms(filter),
+    queryKey: qk.emails(filter),
     queryFn: () => {
-      let q = supabase.from('sms_outbox').select('*');
+      let q = supabase.from('email_outbox').select('*');
       if (filter !== 'all') q = q.eq('status', filter);
-      return read<SmsMessage[]>(q.order('created_at', { ascending: false }).limit(300));
+      return read<EmailMessage[]>(q.order('created_at', { ascending: false }).limit(300));
     },
   });
 }
 
-export function useSmsAttempts(id: string) {
+export function useEmailAttempts(id: string) {
   return useQuery({
-    queryKey: qk.smsAttempts(id),
+    queryKey: qk.emailAttempts(id),
     queryFn: () =>
-      read<SmsAttempt[]>(supabase.from('sms_attempts').select('*').eq('outbox_id', id).order('attempt_no')),
+      read<EmailAttempt[]>(supabase.from('email_attempts').select('*').eq('outbox_id', id).order('attempt_no')),
   });
 }
 

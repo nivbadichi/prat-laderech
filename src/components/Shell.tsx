@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import clsx from 'clsx';
 import {
   Bell, BookOpen, CalendarDays, ClipboardList, History, Home, LayoutDashboard, LogOut, Menu,
-  MessageSquareText, ScrollText, Settings, User, Users, Wrench, WifiOff, CalendarCheck,
+  Mail, ScrollText, Settings, User, Users, Wrench, WifiOff, CalendarCheck,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { useAdminReservations, useNotifications } from '../lib/queries';
@@ -72,7 +72,7 @@ export function Shell() {
     { to: '/admin/bookings', label: 'הזמנות ושריון ישיר', icon: icon(CalendarCheck) },
     { to: '/admin/users', label: 'משתמשים', icon: icon(Users) },
     { to: '/admin/maintenance', label: 'טיפולים וחסימות', icon: icon(Wrench) },
-    { to: '/admin/sms', label: 'הודעות SMS', icon: icon(MessageSquareText) },
+    { to: '/admin/emails', label: 'מיילים', icon: icon(Mail) },
     { to: '/admin/history', label: 'היסטוריה וייצוא', icon: icon(History) },
     { to: '/admin/audit', label: 'יומן פעילות', icon: icon(ScrollText) },
     { to: '/admin/settings', label: 'הגדרות רכב', icon: icon(Settings) },

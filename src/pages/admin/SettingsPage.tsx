@@ -1,4 +1,4 @@
-// הגדרות הרכב: מקור אחד להנחיות ההחזרה, גם בעמוד ההנחיות וגם בהודעות ה-SMS.
+// הגדרות הרכב: מקור אחד להנחיות ההחזרה, גם בעמוד ההנחיות וגם במיילים לעובדים.
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -37,7 +37,7 @@ export default function SettingsPage() {
         p_additional_return_instructions: v.additional_return_instructions.trim(),
       }),
     onSuccess: () => {
-      toast.success('ההגדרות נשמרו. ההנחיות באתר וב-SMS הבאים עודכנו.');
+      toast.success('ההגדרות נשמרו. ההנחיות באתר ובמיילים הבאים עודכנו.');
       qc.invalidateQueries({ queryKey: ['settings'] });
       qc.invalidateQueries({ queryKey: ['guidelines'] });
     },
@@ -62,7 +62,7 @@ export default function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="הגדרות רכב" sub="ההנחיות כאן מופיעות בעמוד ההנחיות, בכרטיס ההזמנה המאושרת ובהודעת ה-SMS שנשלחת עם כל אישור." />
+      <PageHeader title="הגדרות רכב" sub="ההנחיות כאן מופיעות בעמוד ההנחיות, בכרטיס ההזמנה המאושרת ובמייל שנשלח לעובד עם כל אישור." />
       <div className="grid gap-5 lg:grid-cols-[1fr_22rem] lg:items-start">
         <Card>
           <CardHeader title="הנחיות החזרת הרכב" icon={<Settings className="size-5" aria-hidden />} sub={q.data.updated_at ? <>עודכן לאחרונה: <span className="ltr">{fmtDateTime(q.data.updated_at)}</span></> : undefined} />

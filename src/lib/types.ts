@@ -4,8 +4,8 @@ export type Role = 'USER' | 'ADMIN';
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 export type ReservationStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 export type MaintenanceCategory = 'periodic_service' | 'inspection' | 'repair' | 'test' | 'fueling' | 'other';
-export type SmsStatus = 'pending' | 'processing' | 'sent' | 'failed';
-export type SmsType = 'request_received' | 'approved' | 'rejected' | 'cancelled' | 'updated';
+export type EmailStatus = 'pending' | 'processing' | 'sent' | 'failed';
+export type EmailType = 'request_received' | 'approved' | 'rejected' | 'cancelled' | 'updated';
 
 export type Profile = {
   id: string;
@@ -13,6 +13,7 @@ export type Profile = {
   username: string;
   email: string;
   phone: string | null;
+  /** הסכמה לקבלת הודעות תפעוליות במייל (השם נשאר מימי ה-SMS) */
   sms_consent: boolean;
   sms_consent_at: string | null;
   must_change_password: boolean;
@@ -90,15 +91,15 @@ export type AppNotification = {
   created_at: string;
 };
 
-export type SmsMessage = {
+export type EmailMessage = {
   id: string;
   reservation_id: string | null;
   recipient_user_id: string | null;
-  recipient_phone: string;
-  message_type: SmsType;
+  recipient_email: string;
+  message_type: EmailType;
+  subject: string;
   message_content: string;
-  segments: number;
-  status: SmsStatus;
+  status: EmailStatus;
   attempt_count: number;
   max_attempts: number;
   next_attempt_at: string;
@@ -109,7 +110,7 @@ export type SmsMessage = {
   sent_at: string | null;
 };
 
-export type SmsAttempt = {
+export type EmailAttempt = {
   id: number;
   outbox_id: string;
   attempt_no: number;

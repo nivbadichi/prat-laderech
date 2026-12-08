@@ -1,4 +1,4 @@
-// מספרי טלפון ניידים בישראל: נשמרים כ-+9725XXXXXXXX (מתאים ל-SMS) ומוצגים כ-05X-XXXXXXX.
+// מספרי טלפון ניידים בישראל: נשמרים כ-+9725XXXXXXXX (פורמט בינלאומי) ומוצגים כ-05X-XXXXXXX.
 // אותו כלל כמו public.normalize_il_phone במסד הנתונים.
 
 export function normalizeIlPhone(input: string | null | undefined): string | null {

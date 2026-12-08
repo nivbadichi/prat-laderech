@@ -85,7 +85,7 @@ export default function UsersPage() {
           cols={[
             { key: 'name', header: 'שם מלא', primary: true, cell: (p) => <>{p.full_name}{p.id === me.id && <span className="ms-1 text-sm font-normal text-ink-soft">(את/ה)</span>}<span className="block text-sm font-normal text-ink-soft ltr text-end">{p.username}</span></> },
             { key: 'email', header: 'דוא"ל', className: 'w-[19%]', cell: (p) => <EmailText email={p.email} /> },
-            { key: 'phone', header: 'טלפון', className: 'w-[8rem]', cell: (p) => <><span className="ltr whitespace-nowrap">{formatIlPhone(p.phone) || '—'}</span><span className="block text-sm text-ink-soft">{p.sms_consent ? 'מאשר/ת SMS' : 'לא מאשר/ת SMS'}</span></> },
+            { key: 'phone', header: 'טלפון', className: 'w-[8rem]', cell: (p) => <><span className="ltr whitespace-nowrap">{formatIlPhone(p.phone) || '—'}</span><span className="block text-sm text-ink-soft">{p.sms_consent ? 'מאשר/ת הודעות במייל' : 'לא מאשר/ת הודעות במייל'}</span></> },
             { key: 'role', header: 'תפקיד', className: 'w-[5rem]', cell: (p) => (p.role === 'ADMIN' ? <Badge tone="info">מנהל</Badge> : 'משתמש') },
             { key: 'status', header: 'סטטוס', className: 'w-[7rem]', cell: (p) => <StatusOf p={p} /> },
             { key: 'created', header: 'נרשם/ה', className: 'w-[7rem]', cell: (p) => <span className="whitespace-nowrap">{fmtDayOf(p.created_at)}</span> },
@@ -149,7 +149,7 @@ function EditUser({ user, onClose }: { user: Profile; onClose: () => void }) {
       <div className="grid gap-4 pt-1">
         <Field label="שם מלא" htmlFor="eu-name" error={err.name}><Input id="eu-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="טלפון נייד" htmlFor="eu-phone" error={err.phone}><Input id="eu-phone" type="tel" dir="ltr" className="text-right" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-        <Checkbox checked={consent} onChange={setConsent}>המשתמש אישר קבלת הודעות SMS תפעוליות</Checkbox>
+        <Checkbox checked={consent} onChange={setConsent}>המשתמש אישר קבלת הודעות תפעוליות במייל</Checkbox>
       </div>
     </Modal>
   );

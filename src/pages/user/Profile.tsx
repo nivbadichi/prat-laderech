@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { BellRing, KeyRound, LogOut, Save, Smartphone } from 'lucide-react';
 import { useAuth, useMe } from '../../auth/AuthProvider';
 import { Badge, Button, ButtonLink, Card, CardHeader, Checkbox, Field, Input, InfoRow, Notice, PageHeader } from '../../components/ui';
-import { SMS_CONSENT_TEXT } from '../auth/Register';
+import { CONSENT_TEXT } from '../auth/Register';
 import { rpc } from '../../lib/rpc';
 import { errorMessage } from '../../lib/errors';
 import { formatIlPhone, normalizeIlPhone } from '../../lib/phone';
@@ -54,11 +54,11 @@ export default function Profile() {
           <Field label="שם מלא" htmlFor="name" error={errors.name}>
             <Input id="name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} invalid={!!errors.name} />
           </Field>
-          <Field label="מספר טלפון נייד" htmlFor="phone" error={errors.phone} hint="ישמש להודעות SMS על הבקשות שלך ועל החזרת הרכב.">
+          <Field label="מספר טלפון נייד" htmlFor="phone" error={errors.phone} hint="ישמש את מנהל המערכת ליצירת קשר בנוגע לבקשות שלך.">
             <Input id="phone" type="tel" inputMode="tel" dir="ltr" className="text-right" value={phone} onChange={(e) => setPhone(e.target.value)} invalid={!!errors.phone} />
           </Field>
-          <Checkbox checked={consent} onChange={setConsent}>{SMS_CONSENT_TEXT}</Checkbox>
-          {!consent && <Notice tone="pending" className="text-sm">בלי אישור לקבלת SMS אי אפשר להגיש בקשות שריון חדשות.</Notice>}
+          <Checkbox checked={consent} onChange={setConsent}>{CONSENT_TEXT}</Checkbox>
+          {!consent && <Notice tone="pending" className="text-sm">בלי אישור לקבלת הודעות במייל אי אפשר להגיש בקשות שריון חדשות.</Notice>}
           <div>
             <Button type="submit" loading={save.isPending} icon={<Save className="size-4" aria-hidden />}>שמירת הפרטים</Button>
           </div>
@@ -128,9 +128,9 @@ function PushCard() {
         ) : support === 'denied' ? (
           <Notice tone="pending">ההתראות חסומות בדפדפן. אפשר לאפשר אותן בהגדרות האתר בדפדפן.</Notice>
         ) : support === 'not-configured' ? (
-          <Notice tone="cancelled">התראות דחיפה עדיין לא הוגדרו בשרת. ההתראות בתוך האפליקציה וה-SMS ממשיכים לעבוד.</Notice>
+          <Notice tone="cancelled">התראות דחיפה עדיין לא הוגדרו בשרת. ההתראות בתוך האפליקציה והמיילים ממשיכים לעבוד.</Notice>
         ) : (
-          <Notice tone="cancelled">הדפדפן הזה לא תומך בהתראות דחיפה. ההתראות בתוך האפליקציה וה-SMS ממשיכים לעבוד.</Notice>
+          <Notice tone="cancelled">הדפדפן הזה לא תומך בהתראות דחיפה. ההתראות בתוך האפליקציה והמיילים ממשיכים לעבוד.</Notice>
         )}
       </div>
     </Card>

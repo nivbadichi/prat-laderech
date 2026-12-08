@@ -1,5 +1,5 @@
 // שמות בעברית וצבעים לכל סטטוס – מקום אחד לכל המסכים
-import type { MaintenanceCategory, ReservationStatus, SmsStatus, SmsType } from './types';
+import type { MaintenanceCategory, ReservationStatus, EmailStatus, EmailType } from './types';
 
 export const RESERVATION_STATUS: Record<ReservationStatus, { label: string; tone: Tone }> = {
   pending: { label: 'ממתין לאישור', tone: 'pending' },
@@ -19,14 +19,14 @@ export const MAINTENANCE_CATEGORY: Record<MaintenanceCategory, string> = {
   other: 'אחר',
 };
 
-export const SMS_STATUS: Record<SmsStatus, { label: string; tone: Tone }> = {
+export const EMAIL_STATUS: Record<EmailStatus, { label: string; tone: Tone }> = {
   pending: { label: 'ממתין', tone: 'pending' },
   processing: { label: 'בשליחה', tone: 'info' },
   sent: { label: 'נשלח', tone: 'approved' },
   failed: { label: 'נכשל', tone: 'rejected' },
 };
 
-export const SMS_TYPE: Record<SmsType, string> = {
+export const EMAIL_TYPE: Record<EmailType, string> = {
   request_received: 'קבלת בקשה',
   approved: 'אישור',
   rejected: 'דחייה',
@@ -63,6 +63,12 @@ export const AUDIT_ACTION: Record<string, string> = {
   sms_attempt_failed: 'ניסיון שליחת SMS נכשל (ינוסה שוב)',
   sms_retry: 'ניסיון חוזר לשליחת SMS',
   sms_skipped: 'SMS לא נשלח (אין טלפון או הסכמה)',
+  email_queued: 'מייל נכנס לתור',
+  email_sent: 'שליחת מייל',
+  email_failed: 'כישלון בשליחת מייל',
+  email_attempt_failed: 'ניסיון שליחת מייל נכשל (ינוסה שוב)',
+  email_retry: 'ניסיון חוזר לשליחת מייל',
+  email_skipped: 'מייל לא נשלח (אין משתמש רשום או הסכמה)',
 };
 
 export const auditLabel = (action: string) => AUDIT_ACTION[action] ?? action;
@@ -74,4 +80,6 @@ export const ENTITY_TYPE: Record<string, string> = {
   vehicle_settings: 'הגדרות רכב',
   sms: 'SMS',
   sms_outbox: 'SMS',
+  email: 'מייל',
+  email_outbox: 'מייל',
 };

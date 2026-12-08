@@ -10,7 +10,7 @@ function iconFor(line: string, i: number) {
   return BadgeCheck;
 }
 
-/** הנחיות החזרת הרכב – אותן שורות בדיוק שנכנסות להודעת ה-SMS של האישור */
+/** הנחיות החזרת הרכב – אותן שורות בדיוק שנכנסות למייל האישור */
 export function GuidelinesList({ dense }: { dense?: boolean }) {
   const q = useGuidelines();
   if (q.isPending) return <Spinner />;

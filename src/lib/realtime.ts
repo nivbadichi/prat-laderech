@@ -29,7 +29,7 @@ export function useRealtime(userId: string | undefined, isAdmin: boolean) {
     });
     if (isAdmin) {
       ch.on('postgres_changes', { event: '*', schema: 'public', table: 'maintenance' }, () => bump('maintenance'));
-      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'sms_outbox' }, () => bump('sms'));
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'email_outbox' }, () => bump('emails'));
     }
     ch.subscribe((status) => {
       // אחרי חיבור מחדש – טוענים הכול מחדש, כדי לא לפספס שינויים שקרו בזמן הניתוק
