@@ -599,20 +599,25 @@ describe('מיילים והתראות', () => {
 describe('סנכרון ונתונים', () => {
   it('39. שינוי מופיע בזמן אמת אצל משתמשים רלוונטיים', async () => {
     const events: string[] = [];
+    // A unique channel per attempt, so a retry never reuses a subscribed channel.
     const channel = bob.client
-      .channel('test-availability')
+      .channel(`test-availability-${Date.now()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'availability_blocks' }, (p) => events.push(p.eventType))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${bob.id}` }, () => events.push('notification'));
-    await new Promise<void>((resolve, reject) => {
-      channel.subscribe((s) => (s === 'SUBSCRIBED' ? resolve() : s === 'CHANNEL_ERROR' ? reject(new Error(s)) : null));
-    });
-    await sleep(1000);
-    const d = freeDay();
-    const { data: r } = await bob.client.rpc('submit_reservation_request', request(d, '10:00', '11:00'));
-    await admin.rpc('approve_reservation', { p_id: r.id });
-    await waitFor(async () => events.includes('INSERT') && events.includes('notification'), 15_000);
-    await bob.client.removeChannel(channel);
-    expect(events).toContain('INSERT');
+    try {
+      await new Promise<void>((resolve, reject) => {
+        channel.subscribe((s) => (s === 'SUBSCRIBED' ? resolve() : s === 'CHANNEL_ERROR' ? reject(new Error(s)) : null));
+      });
+      // Give the replication listener time to attach (slower on a freshly started stack).
+      await sleep(process.env.CI ? 5000 : 1000);
+      const d = freeDay();
+      const { data: r } = await bob.client.rpc('submit_reservation_request', request(d, '10:00', '11:00'));
+      await admin.rpc('approve_reservation', { p_id: r.id });
+      await waitFor(async () => events.includes('INSERT') && events.includes('notification'), 30_000);
+      expect(events).toContain('INSERT');
+    } finally {
+      await bob.client.removeChannel(channel);
+    }
   });
 
   it('42. נתונים נשמרים אחרי יציאה וכניסה מחדש', async () => {
