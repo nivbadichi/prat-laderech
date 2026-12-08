@@ -50,6 +50,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryFn: () => read<Profile>(supabase.from('profiles').select('*').eq('id', uid!).single()),
   });
 
+  // חשבון שנמחק או התחברות שפג תוקפה: יוצאים מקומית, וכך מגיעים שוב לדף הכניסה במקום להיתקע
+  const profileCode = (profileQ.error as { code?: string } | null)?.code;
+  useEffect(() => {
+    if (profileCode === 'PGRST116' || profileCode === 'PGRST301') {
+      void supabase.auth.signOut({ scope: 'local' }).then(() => qc.clear());
+    }
+  }, [profileCode, qc]);
+
   // נפתח בלי חיבור? כשהחיבור חוזר טוענים שוב את החשבון, בלי שהמשתמש יצטרך לרענן
   const { isError: profileFailed, refetch: refetchProfile } = profileQ;
   useEffect(() => {

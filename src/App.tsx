@@ -48,7 +48,7 @@ function PublicOnly() {
 }
 
 function RequireSession() {
-  const { session, ready, recovering, profile, profileLoading, profileError, retryProfile, isActive } = useAuth();
+  const { session, ready, recovering, profile, profileLoading, profileError, retryProfile, isActive, signOut } = useAuth();
   const location = useLocation();
   if (!isConfigured) return <Full><NotConfigured /></Full>;
   if (!ready) return <LoadingCar />;
@@ -58,7 +58,8 @@ function RequireSession() {
   if (profileError || !profile) {
     return (
       <div className="mx-auto max-w-md p-6">
-        <ErrorBox error={profileError ?? new Error('לא הצלחנו לטעון את החשבון.')} onRetry={retryProfile} />
+        <ErrorBox error={profileError ?? new Error('טעינת החשבון נכשלה.')} onRetry={retryProfile} />
+        <Button variant="ghost" block className="mt-3" onClick={signOut}>יציאה וחזרה לדף הכניסה</Button>
       </div>
     );
   }
