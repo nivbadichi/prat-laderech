@@ -1,5 +1,5 @@
 // מסגרת האפליקציה: סרגל עליון, ניווט תחתון בטלפון, ניווט צדדי במחשב והודעת "אין חיבור".
-import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -14,6 +14,7 @@ import { useOnline } from '../lib/hooks';
 import { useRealtime } from '../lib/realtime';
 import { Car } from './Road';
 import { LoadingCar } from './Road';
+import { Brigade7Moment, useSevenTaps } from './Brigade7';
 import { Modal } from './ui';
 
 type Item = { to: string; label: string; icon: ReactNode; end?: boolean; count?: number };
@@ -200,11 +201,14 @@ export function Shell() {
 }
 
 export function Brand({ compact }: { compact?: boolean }) {
+  const [egg, setEgg] = useState(0);
+  const tap = useSevenTaps(useCallback(() => setEgg((n) => n + 1), []));
   return (
     <NavLink to="/" className="flex items-center gap-2.5 rounded-xl px-1" aria-label="פרט לדרך – מסך הבית">
-      <span className="grid size-10 place-items-center rounded-xl bg-brand-soft">
+      <span className="grid size-10 place-items-center rounded-xl bg-brand-soft" onClick={tap}>
         <Car className="w-8" />
       </span>
+      {egg > 0 && <Brigade7Moment key={egg} />}
       <span className="leading-tight">
         <span className="block text-[17px] font-semibold text-ink">פרט לדרך</span>
         {!compact && <span className="block text-xs text-ink-soft">מערכת שריון הרכב של מחלקת פרט</span>}
