@@ -1,8 +1,19 @@
 {
   "name": "prat-laderech",
-  "private": true,
   "version": "1.0.0",
+  "description": "Mobile-first Hebrew booking system for a department vehicle: React, TypeScript and Supabase.",
+  "private": true,
   "type": "module",
+  "license": "MIT",
+  "author": "Niv Badichi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nivbadichi/prat-laderech.git"
+  },
+  "homepage": "https://prat-laderech.vercel.app",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json && vite build",
@@ -11,7 +22,9 @@
     "test": "vitest run",
     "setup:local": "node scripts/setup-local.mjs",
     "create-admin": "node scripts/create-admin.mjs",
-    "vapid": "node scripts/generate-vapid.mjs"
+    "vapid": "node scripts/generate-vapid.mjs",
+    "test:unit": "vitest run --project unit",
+    "test:backend": "vitest run --project backend"
   },
   "dependencies": {
     "@fontsource-variable/rubik": "^5.3.0",

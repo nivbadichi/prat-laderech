@@ -1,231 +1,143 @@
-# פרט לדרך 🚗
+# פרט לדרך · Department vehicle booking
 
-**מערכת שריון הרכב של מחלקת פרט.**
-אפליקציית Web בעברית, מותאמת קודם כול לטלפון, לשריון הרכב היחיד של המחלקה: משתמשים מבקשים, מנהל מאשר, וכל אחד מקבל מייל עם פרטי ההזמנה והנחיות ההחזרה. מסד הנתונים עצמו מונע הזמנות חופפות, גם כששני מנהלים מאשרים באותו רגע.
+[![CI](https://github.com/nivbadichi/prat-laderech/actions/workflows/ci.yml/badge.svg)](https://github.com/nivbadichi/prat-laderech/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![React 19](https://img.shields.io/badge/React-19-61dafb)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Edge%20Functions-3ecf8e)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **מה מצב המערכת:** באוויר בכתובת https://prat-laderech.vercel.app, מחוברת לפרויקט Supabase אמיתי. הודעות ההזמנה יוצאות במייל מחשבון ה-Gmail של האפליקציה (המעבר מ-SMS נעשה ב-08/12/2026, כדי לחסוך כ-7 ש"ח לכל הזמנה). מצב החיבור: —. בדיקות הקבלה: [docs/acceptance.md](docs/acceptance.md).
+A mobile-first, Hebrew (RTL) web app that runs the booking of a department's single car. Staff request the car from their phones, an administrator approves or rejects, and everyone is notified by email. The database itself guarantees that no two bookings can ever overlap, even when two admins approve at the same moment.
 
----
-
-## תוכן
-
-1. [ממה המערכת בנויה](#ממה-המערכת-בנויה)
-2. [מבנה התיקיות](#מבנה-התיקיות)
-3. [הרצה במחשב (סביבת פיתוח)](#הרצה-במחשב-סביבת-פיתוח)
-4. [חיבור ל-Supabase אמיתי](#חיבור-ל-supabase-אמיתי)
-5. [יצירת מנהל המערכת הראשוני](#יצירת-מנהל-המערכת-הראשוני)
-6. [שליחת מיילים לעובדים](#שליחת-מיילים-לעובדים)
-7. [התראות Push (לא חובה)](#התראות-push-לא-חובה)
-8. [פריסה ל-Production](#פריסה-ל-production)
-9. [אבטחה – מה נמצא איפה](#אבטחה--מה-נמצא-איפה)
-10. [בדיקות](#בדיקות)
-11. [מה לא נבדק](#מה-לא-נבדק)
+**Live:** [prat-laderech.vercel.app](https://prat-laderech.vercel.app) · in daily use by the department.
 
 ---
 
-## ממה המערכת בנויה
+## Features
 
-| חלק | טכנולוגיה |
+**For staff**
+- Live availability calendar (month grid on phones, week list, day detail) showing only "busy", never other people's details.
+- Request the car in a few taps; pending, approved, rejected and cancelled states with clear colours.
+- Email for every step of a request, with the pickup point and return instructions.
+- Installable PWA with optional Web Push notifications; works on iPhone from the home screen.
+
+**For the administrator**
+- Dashboard with the request queue, conflicts shown plainly, and one-tap approve or reject.
+- Direct bookings (for staff or for people without an account) and maintenance blocks.
+- User management: approve sign-ups, edit, deactivate, grant admin rights.
+- Outgoing-email monitor: per-message status, attempts, last error, manual resend and a live SMTP connection check.
+- Full history with CSV and XLSX export (right-to-left sheets), and an append-only audit log.
+- Guided first sign-in: the first admin sets their own email and password before anything else.
+
+## Engineering highlights
+
+| Problem | Solution |
 |---|---|
-| אתר | React 19, TypeScript, Vite, Tailwind CSS 4, אייקונים Lucide, גופן Rubik |
-| נתונים והרשאות | Supabase: Postgres, Auth, RLS, Realtime, פונקציות RPC |
-| פונקציות שרת | Supabase Edge Functions: `login` (כניסה בשם משתמש או דוא"ל), `dispatch` (שליחת מיילים ו-Push) |
-| מובייל | PWA: Manifest, Service Worker, אייקונים, Web Push |
-| הרצה | Docker (nginx שרץ כמשתמש רגיל) |
+| Two approvals racing for the same slot | A `tsrange` column with a `btree_gist` **exclusion constraint** on `availability_blocks`. Half-open ranges `[)` let a booking end at 10:00 and the next start at 10:00. The app takes a row lock for a friendly message; the constraint is the final referee. |
+| "Approved" but the email never left, or left twice | **Transactional outbox:** the email row is written in the same transaction as the status change. A dispatcher claims rows with `FOR UPDATE SKIP LOCKED`, sends outside the transaction, and every message carries an idempotency key. A send that may already have been delivered is never retried blindly. |
+| The browser must not be able to cheat | **Row-level security** on every table; the browser can only read what it is allowed to. Every write goes through `SECURITY DEFINER` RPC functions that check role, hours and conflicts server-side. Users cannot approve their own bookings or raise their own role. |
+| Username sign-in on top of email-based auth | A `login` Edge Function maps username → email with the service role only, with per-user and per-IP rate limiting and a single generic error, so the user list is never exposed. |
+| Timely delivery without a queue service | `pg_net` kicks the dispatcher right after commit, and `pg_cron` sweeps every minute for retries with backoff. |
+| Time zones | All dates are stored and shown in Asia/Jerusalem; "today" is computed with `Intl.DateTimeFormat.formatToParts`, never `new Date('YYYY-MM-DD')`. |
+| Deploys that break open tabs | Hashed assets cached for a year, `index.html` and the service worker never cached, missing assets return 404, and a stale tab reloads itself once. |
 
-עקרונות שכדאי להכיר:
+More detail and the prior art behind each decision: [docs/references.md](docs/references.md).
 
-- **כל כתיבה עוברת דרך פונקציה בשרת.** הדפדפן יכול רק לקרוא את מה שמותר לו (RLS). אישור, דחייה, שריון, טיפולים והגדרות – כולם פונקציות RPC שבודקות הרשאה, שעות ותנגשויות בצד השרת.
-- **מסד הנתונים הוא השופט על חפיפות.** טבלת `availability_blocks` עם אילוץ מסוג `EXCLUDE` (טווחי זמן `[)`): הזמנה שמסתיימת ב-10:00 והבאה שמתחילה ב-10:00 לא מתנגשות, וכל חפיפה אחרת נדחית – גם בעקיפת האפליקציה.
-- **המייל נכתב לתור באותה פעולה שמשנה את הסטטוס.** אם האישור נכשל, אין מייל. לכל הודעה מפתח ייחודי, כך שלחיצה כפולה או ניסיון חוזר לא שולחים פעמיים. השליחה בפועל נעשית בפונקציה `dispatch`, מיד אחרי השינוי ושוב כל דקה לניסיונות חוזרים.
-- **שעון ישראל.** כל התאריכים והשעות נשמרים ומוצגים לפי Asia/Jerusalem.
+## Architecture
 
-## מבנה התיקיות
+```mermaid
+flowchart LR
+  subgraph Client["Browser / PWA"]
+    UI["React 19 + TypeScript<br/>TanStack Query · Tailwind 4"]
+    SW["Service worker<br/>Web Push"]
+  end
+  subgraph Supabase
+    Auth["Auth"]
+    DB[("Postgres<br/>RLS · RPC · exclusion constraint<br/>email outbox · audit log")]
+    RT["Realtime"]
+    Login["Edge Function: login"]
+    Setup["Edge Function: first-setup"]
+    Dispatch["Edge Function: dispatch"]
+  end
+  Gmail["Gmail SMTP"]
 
-```
-prat-laderech/
-├── src/                     קוד האתר
-│   ├── pages/user/          מסכי משתמש: בית, בקשה חדשה, ההזמנות שלי, לוח שנה, התראות, פרופיל, הנחיות
-│   ├── pages/admin/         מסכי מנהל: לוח בקרה, בקשות, הזמנות ושריון ישיר, משתמשים, טיפולים,
-│   │                        מיילים לעובדים, היסטוריה וייצוא, יומן פעילות, הגדרות רכב
-│   ├── pages/auth/          כניסה, הרשמה, שחזור והחלפת סיסמה, מסך ממתין לאישור
-│   ├── components/          רכיבים משותפים (טבלה/כרטיסיות, לוח זמנים, אנימציית המכונית ועוד)
-│   ├── auth/                ניהול ההתחברות
-│   └── lib/                 שאילתות, זמן ישראל, טלפון, ייצוא CSV/XLSX, Realtime, Push
-├── public/                  Service Worker, Manifest, אייקונים
-├── supabase/
-│   ├── migrations/          טבלאות, אינדקסים, RLS, פונקציות RPC, Realtime, תזמון
-│   ├── functions/           login, dispatch, וקוד משותף (שליחת מיילים)
-│   ├── setup/dispatch.sql   חיבור המסד לשולח ההודעות ב-Production
-│   └── config.jsonc         הגדרות הסביבה המקומית
-├── scripts/                 הקמה מקומית, יצירת מנהל ראשוני, יצירת מפתחות Push
-├── tests/                   בדיקות שרת אוטומטיות
-├── deploy/                  הגדרות nginx
-├── Dockerfile, docker-compose.yml
-├── .env.example             הגדרות האתר
-├── .env.admin.example       יצירת מנהל ראשוני
-└── docs/acceptance.md       48 בדיקות הקבלה ואיך כל אחת הוכחה
+  UI -- "reads (RLS) + RPC writes" --> DB
+  UI -- "username sign-in" --> Login --> Auth
+  UI --> Setup --> Auth
+  RT -- "live updates" --> UI
+  DB -- "pg_net after commit / pg_cron every minute" --> Dispatch
+  Dispatch -- "emails" --> Gmail
+  Dispatch -- "push" --> SW
 ```
 
-## הרצה במחשב (סביבת פיתוח)
+## Tech stack
 
-צריך: **Docker Desktop** פועל ו-**Node.js 24**.
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, Radix Dialog, Sonner, Lucide icons, Rubik (self-hosted).
+- **Backend:** Supabase: Postgres (RLS, PL/pgSQL RPCs, `btree_gist`, `pg_net`, `pg_cron`), Auth, Realtime, Deno Edge Functions.
+- **Delivery:** Gmail SMTP for email, VAPID Web Push.
+- **Ops:** Docker (multi-stage build, unprivileged nginx, read-only filesystem, security headers), Vercel, GitHub Actions.
+- **Testing:** Vitest, with unit tests and backend integration tests that run against a real local Supabase stack.
+
+## Getting started
+
+Requirements: **Node.js 24** and **Docker**.
 
 ```bash
-npm ci                     # התקנת החבילות
-npx supabase start         # מעלה Supabase מקומי ב-Docker (בפעם הראשונה – הורדה של כמה דקות)
-npm run setup:local        # כותב .env.local ו-supabase/functions/.env, ומחבר את המסד לשולח ההודעות
-npx supabase functions serve --env-file supabase/functions/.env   # בחלון נפרד; משאירים פועל
+npm ci
+npx supabase start                 # local Postgres, Auth, Realtime and Studio in Docker
+npm run setup:local                # writes .env.local and supabase/functions/.env, wires the dispatcher
+npx supabase functions serve --env-file supabase/functions/.env   # keep running in a second terminal
 ```
 
-יצירת מנהל מקומי: מעתיקים את `.env.admin.example` ל-`.env.admin`, ממלאים את `SUPABASE_URL` ואת מפתח ה-service_role שמופיעים ב-`npx supabase status`, ומריצים `npm run create-admin`.
+Create the local administrator: copy `.env.admin.example` to `.env.admin`, fill in the service-role key shown by `npx supabase status`, and run `npm run create-admin`. Then:
 
 ```bash
-npm run dev                # האתר: http://localhost:5173
+npm run dev                        # http://localhost:5173
 ```
 
-כתובות מקומיות: API ‏58321, מסד נתונים ‏58322, Supabase Studio ‏58323, תיבת דואר לבדיקות (Mailpit) ‏58324.
-במצב מקומי `EMAIL_PROVIDER=log`: המיילים לא נשלחים באמת, הם נרשמים ומסומנים במסך "מיילים לעובדים".
+Locally, emails are not really sent (`EMAIL_PROVIDER=log`); they appear in the admin's email monitor.
 
-## חיבור ל-Supabase אמיתי
-
-1. יוצרים פרויקט ב-[supabase.com](https://supabase.com). אזור מומלץ: הקרוב לישראל (למשל Frankfurt).
-2. מחברים את התיקייה לפרויקט ומעלים את מסד הנתונים:
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref YOUR-PROJECT-REF
-   npx supabase db push        # מריץ את כל קובצי supabase/migrations
-   ```
-3. **הרחבות:** המיגרציה מפעילה `pg_net` ו-`pg_cron` אם הן זמינות. אם התקבלה הודעה שאחת מהן לא זמינה – מפעילים אותה ב-Database → Extensions וממשיכים לפי `supabase/setup/dispatch.sql`.
-4. **פונקציות השרת:**
-   ```bash
-   npx supabase functions deploy login --no-verify-jwt
-   npx supabase functions deploy dispatch --no-verify-jwt
-   ```
-   שתיהן בודקות בעצמן מי קורא להן: `login` מגבילה ניסיונות ומחזירה הודעת שגיאה אחת לכל כישלון, ו-`dispatch` מקבלת רק את הסוד המשותף או מנהל פעיל.
-5. **סודות הפונקציות:** מעתיקים את `supabase/functions/.env.example` ל-`supabase/functions/.env.production`, ממלאים, ומעלים:
-   ```bash
-   npx supabase secrets set --env-file supabase/functions/.env.production
-   ```
-6. **חיבור המסד לשולח ההודעות:** פותחים את `supabase/setup/dispatch.sql`, מחליפים את מזהה הפרויקט ואת הסוד (אותו `DISPATCH_SECRET`), ומריצים ב-SQL Editor.
-7. **הגדרות התחברות** (Authentication → URL Configuration):
-   - Site URL: כתובת האתר, למשל `https://prat.example.org`
-   - Redirect URLs: `https://prat.example.org/reset-password`
-8. **אישור דוא"ל בהרשמה** (Authentication → Sign In / Providers → Email): מומלץ לכבות את "Confirm email". ההרשמה ממילא ממתינה לאישור מנהל, ואישור דוא"ל נוסף רק יבלבל.
-9. **מייל לשחזור סיסמה:** שירות המייל המובנה של Supabase מוגבל לכמה הודעות בשעה ומיועד לבדיקות בלבד. ל-Production מגדירים SMTP משלכם ב-Authentication → Emails → SMTP Settings.
-10. **מגבלת ניסיונות התחברות:** כל הכניסות עוברות דרך הפונקציה `login`, ולכן מגבלת הקצב של Supabase Auth רואה את כולן כאילו הגיעו מכתובת אחת. לפונקציה יש מגבלה משלה לפי משתמש ולפי כתובת (נעילה ל-15 דקות אחרי ניסיונות חוזרים). אם משתמשים נחסמים בשעות עומס, מעלים את מגבלת הכניסות (sign-ins) ב-Authentication → Rate Limits.
-11. בקובץ ההגדרות של האתר (`.env.production`) ממלאים את `VITE_SUPABASE_URL` ואת המפתח הציבורי (anon) – ראו `.env.example`.
-
-## יצירת מנהל המערכת הראשוני
-
-אין הרשמה ציבורית כמנהל, וסיסמת המנהל לא נמצאת בקוד האתר. המנהל נוצר פעם אחת, מהמחשב של מי שמקים את המערכת:
-
-1. מעתיקים את `.env.admin.example` ל-`.env.admin` וממלאים:
-   - `SUPABASE_URL` ו-`SUPABASE_SERVICE_ROLE_KEY` (Project Settings → API)
-   - `ADMIN_EMAIL` – דוא"ל אמיתי של המנהל
-   - `ADMIN_INITIAL_PASSWORD` – לפי האפיון: `LocalAdmin123`
-2. מריצים:
-   ```bash
-   npm run create-admin
-   ```
-   הסקריפט יוצר משתמש בשם `admin`, הופך אותו למנהל (רק אם אין עדיין מנהל פעיל), ומסמן שחובה להחליף סיסמה.
-3. נכנסים לאתר עם `admin` והסיסמה הראשונית. המערכת **מחייבת** להחליף סיסמה לפני כל פעולה אחרת.
-4. מוחקים את `.env.admin` מהמחשב.
-
-מנהלים נוספים: מנהל קיים נותן הרשאה במסך "משתמשים" → "הרשאות". מנהל לא יכול לשנות את ההרשאה של עצמו.
-
-## שליחת מיילים לעובדים
-
-כל הודעות ההזמנה (בקשה התקבלה, אושרה, נדחתה, בוטלה, עודכנה) נשלחות במייל לכתובת שבפרופיל של העובד, מחשבון Gmail ייעודי של האפליקציה, דרך smtp.gmail.com בפורט 465. מייל נשלח רק לעובד שסימן בפרופיל אישור לקבלת הודעות; אחרת נרשם ביומן הפעילות שהמייל דולג.
-
-סודות הפונקציות:
-
-| סוד | מה זה | חובה |
-|---|---|---|
-| `GMAIL_APP_PASSWORD` | סיסמת אפליקציה של Google לחשבון השולח (16 אותיות; רווחים מותרים). נוצרת ב-myaccount.google.com/apppasswords, דורשת אימות דו-שלבי בחשבון | כן |
-| `GMAIL_USER` | כתובת החשבון השולח. ברירת מחדל: `pratladerech@gmail.com` | לא |
-| `EMAIL_FROM_NAME` | שם השולח. ברירת מחדל: "פרט לדרך" | לא |
-| `EMAIL_PROVIDER` | `gmail` (ברירת מחדל) או `log` לפיתוח בלבד | לא |
-| `SITE_URL` | כתובת האתר לכפתור שבתחתית כל מייל. ברירת מחדל: הכתובת החיה | לא |
-
-בלי סיסמה: המיילים נשמרים כ"נכשלו" עם הסבר, והמנהל מקבל התראה בתוך האפליקציה. ההתראות בתוך האפליקציה ממשיכות לעבוד.
-
-במסך **"מיילים לעובדים"** מופיע מצב השולח (חסרה הגדרה / מצב פיתוח / תקין) עם כפתור "בדיקת חיבור" שמתחבר ל-Gmail בלי לשלוח, וכל מייל עם הנושא, הסטטוס, הניסיונות והשגיאה האחרונה, וכפתור "שליחה חוזרת". מייל שנכשל 5 פעמים נשאר במצב "נכשל" לטיפול המנהל. כשלון אחרי שהמייל כבר נמסר ל-Gmail מסומן "תוצאה לא ידועה" ולא נשלח שוב לבד, כדי שעובד לא יקבל אותו פעמיים.
-
-מגבלה של Google: כ-500 מיילים ביום לחשבון רגיל. מיילים ראשונים מחשבון חדש עלולים להגיע לספאם או ל"קידומי מכירות".
-
-נוסח ההודעות לוקח את מקום ההחזרה ואת ההנחיות מ"הגדרות רכב", כך ששינוי שם משנה את כל ההודעות העתידיות.
-
-## התראות Push (לא חובה)
+## Tests
 
 ```bash
-npm run vapid
-```
-המפתח הציבורי נכנס ל-`VITE_VAPID_PUBLIC_KEY` באתר ול-`VAPID_PUBLIC_KEY` בסודות הפונקציות; המפתח הפרטי רק ל-`VAPID_PRIVATE_KEY` בסודות. `VAPID_SUBJECT` הוא כתובת קשר בצורה `mailto:…`.
-באייפון, Push עובד רק אחרי "הוספה למסך הבית" (iOS 16.4 ומעלה).
-
-## פריסה ל-Production
-
-האתר הוא קבצים סטטיים. המסד, ההתחברות והפונקציות כבר רצים ב-Supabase.
-
-### אפשרות א: Docker (מומלץ)
-
-```bash
-cp .env.example .env.production      # למלא את VITE_SUPABASE_URL ו-VITE_SUPABASE_ANON_KEY
-docker compose --env-file .env.production up --build -d
-```
-האתר עולה על פורט 8080. שמים לפניו שרת HTTPS (למשל Caddy, Traefik, או מאזן העומסים של הספק) – **HTTPS חובה** להתקנה כאפליקציה ול-Push.
-
-מה התמונה עושה: בונה את האתר בשלב נפרד, ומגישה אותו עם nginx שרץ כמשתמש רגיל, עם מערכת קבצים לקריאה בלבד וכותרות אבטחה. דף הבית וה-Service Worker לא נשמרים במטמון (כך שעדכון מגיע מיד), קבצים עם גיבוב בשם נשמרים לשנה, וקובץ חסר מחזיר 404. בדיקת בריאות: `/healthz`.
-
-### אפשרות ב: כל שירות אחסון סטטי
-
-`npm run build` ומעלים את תיקיית `dist`. חובה להגדיר בשירות:
-- כל כתובת שאינה קובץ → `index.html` (ניתוב בצד הלקוח)
-- קובץ חסר תחת `/assets/` → 404 (לא `index.html`)
-- `index.html`, `sw.js`, `manifest.webmanifest` → `Cache-Control: no-cache`
-
-### אחרי כל עדכון גרסה
-לשונית שהייתה פתוחה בזמן העדכון טוענת את עצמה מחדש פעם אחת כשהיא צריכה קובץ שכבר לא קיים. אם גם זה לא עוזר (למשל אין חיבור), מוצגת הודעה בעברית עם כפתור "טעינה מחדש".
-
-## אבטחה – מה נמצא איפה
-
-| מה | איפה | מגיע לדפדפן? |
-|---|---|---|
-| כתובת Supabase ומפתח anon | `.env.production` של האתר | כן – ציבורי מטבעו, מוגן על ידי RLS |
-| מפתח service_role | רק `.env.admin` (חד-פעמי) ו-Supabase עצמו | **לעולם לא** |
-| סיסמת האפליקציה של Gmail, `DISPATCH_SECRET`, מפתח Push פרטי | סודות הפונקציות ב-Supabase | **לעולם לא** |
-| סיסמת המנהל הראשונית | `.env.admin`, ומוחלפת בכניסה הראשונה | **לעולם לא** |
-
-ועוד:
-- בדפדפן נשמר רק מפתח ההתחברות של Supabase. אין נתוני הזמנות או משתמשים ב-localStorage.
-- ה-Service Worker שומר רק קבצי האתר עצמו, אף פעם לא תשובות של Supabase.
-- טלפונים ותור המיילים גלויים למנהלים בלבד. לוח הזמינות שמשתמשים רואים מציג רק "תפוס", בלי פרטים.
-- יומן הפעילות נכתב רק בשרת ואי אפשר לערוך או למחוק בו, גם לא עם הרשאות שרת.
-- משתמש לא יכול לאשר לעצמו הזמנה ולא לשנות לעצמו הרשאות. מנהל לא יכול להשבית את עצמו.
-
-## בדיקות
-
-```bash
-npm run typecheck     # בדיקת טיפוסים
-npm test              # 36 בדיקות שרת + 20 בדיקות יחידה
-```
-בדיקות השרת רצות מול הסביבה המקומית: צריך ש-`npx supabase start` ו-`npx supabase functions serve` יפעלו.
-הבדיקות נכנסות כמנהל המקומי `admin` עם הסיסמה הראשונית שבאפיון (`LocalAdmin123`), ולכן המנהל המקומי צריך להיווצר עם הסיסמה הזו. אם נכנסתם איתו בדפדפן והחלפתם סיסמה, מחזירים אותו למצב ההתחלתי כך (סביבה מקומית בלבד):
-
-```bash
-docker exec supabase_db_prat-laderech psql -U postgres -c "update auth.users set encrypted_password = crypt('LocalAdmin123', gen_salt('bf')) where id = (select id from public.profiles where username = 'admin'); update public.profiles set must_change_password = true where username = 'admin';"
+npm run typecheck
+npm test                           # unit tests + backend integration tests
 ```
 
-הפירוט של כל אחת מ-48 בדיקות הקבלה שבאפיון, ואיך היא הוכחה: [docs/acceptance.md](docs/acceptance.md).
+The backend suite signs up users, races approvals, checks RLS boundaries, the outbox and the audit log against the local stack, so it needs `supabase start` and `functions serve` running. Each run uses fresh users and free days, so it can be re-run safely. The acceptance checklist and how each item is proven: [docs/acceptance.md](docs/acceptance.md).
 
-## מה לא נבדק
+## Deployment
 
-כתוב כאן במפורש, כדי שלא יהיה ספק:
+The site is static; the database, auth and functions run on Supabase.
 
-- **Web Push לא נשלח לטלפון אמיתי.**
-- **תמונת ה-Docker** נבנתה והורצה במחשב בלבד; האתר החי מוגש מ-Vercel.
-- **אייפון:** נבדק רק בדפדפן Chromium בגודל מסך של אייפון, לא במכשיר ולא ב-Safari.
-- **Excel:** קובצי XLSX ו-CSV נבדקו בקוראים עצמאיים (עברית, עמודות, מימין לשמאל), לא נפתחו ב-Excel עצמו.
-- **זמן אמת:** בדיקת העדכון בזמן אמת חרגה מהזמן פעם אחת מיד אחרי הפעלה קרה של הסביבה, ועברה בהרצה החוזרת.
-- **מהירות:** הקובץ הראשי כ-206 KB דחוס. זמן הטעינה בטלפון אמיתי ברשת סלולרית לא נמדד.
+- **Vercel / any static host:** `npm run build`, publish `dist/`. Routing, caching and security headers are in [`vercel.json`](vercel.json).
+- **Docker:** `docker compose --env-file .env.production up --build -d` serves the app on port 8080 behind your HTTPS proxy; health check at `/healthz`.
+
+Setting up a new Supabase project (migrations, functions, secrets, SMTP, first admin) is covered step by step in the Hebrew operator guide: [docs/setup.he.md](docs/setup.he.md).
+
+## Project structure
+
+```
+src/
+  pages/user/       home, new request, my bookings, calendar, notifications, profile, guidelines
+  pages/admin/      dashboard, requests, bookings, users, maintenance, emails, history, audit, settings
+  pages/auth/       sign-in, sign-up, first setup, password reset and change
+  components/       shared UI: data table, reservation card, road animation, layout shell
+  lib/              queries, RPC client, Israel time, phone numbers, CSV/XLSX export, realtime, push
+supabase/
+  migrations/       schema, constraints, RLS, RPC functions, realtime, scheduling
+  functions/        login, first-setup, dispatch (+ shared email code)
+tests/              backend integration tests
+scripts/            local setup, first admin, VAPID keys
+deploy/             nginx config and security headers
+docs/               operator guide (Hebrew), acceptance checklist, design system, references
+```
+
+## Security notes
+
+- Only the Supabase URL and the public anon key reach the browser; the service-role key, the Gmail app password, the dispatcher secret and the VAPID private key live only in Supabase secrets.
+- No booking or user data is kept in `localStorage`; the service worker caches only the app's own files.
+- Phone numbers and the email queue are visible to admins only. The audit log is written server-side and cannot be edited or deleted.
+
+## License
+
+[MIT](LICENSE) © 2026 Niv Badichi

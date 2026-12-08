@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
+
+  backend:
+    name: Backend integration tests (local Supabase)
+    runs-on: ubuntu-latest
+    env:
+      LOCAL_ADMIN_PASSWORD: LocalAdmin123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Start Supabase
+        run: npx supabase start -x studio,imgproxy,vector,logflare,supavisor,mailpit
+      - name: Wire the local environment
+        run: npm run setup:local
+      - name: Serve Edge Functions
+        run: |
+          npx supabase functions serve --env-file supabase/functions/.env > functions.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -s -o /dev/null -X OPTIONS http://127.0.0.1:58321/functions/v1/login && break
+            sleep 2
+          done
+      - name: Create the local administrator
+        run: |
+          STATUS=$(npx supabase status -o json | sed -n '/^{/,$p')
+          export SUPABASE_URL=$(echo "$STATUS" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).API_URL))')
+          export SUPABASE_SERVICE_ROLE_KEY=$(echo "$STATUS" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).SERVICE_ROLE_KEY))')
+          ADMIN_EMAIL=admin@example.test ADMIN_INITIAL_PASSWORD=$LOCAL_ADMIN_PASSWORD npm run create-admin
+      - run: npm run test:backend
+      - name: Functions log
+        if: failure()
+        run: cat functions.log
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg VITE_SUPABASE_URL=https://example.supabase.co --build-arg VITE_SUPABASE_ANON_KEY=public-anon-key -t prat-laderech .

@@ -13,3 +13,5 @@ test-results
 .env.production
 supabase/functions/.env.*
 !supabase/functions/.env.example
+coverage
+.DS_Store

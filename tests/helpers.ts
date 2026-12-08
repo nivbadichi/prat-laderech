@@ -59,7 +59,7 @@ export async function loginWithUsername(identifier: string, password: string) {
 }
 
 export async function adminClient(): Promise<SupabaseClient> {
-  const { status, body } = await loginWithUsername('admin', 'LocalAdmin123');
+  const { status, body } = await loginWithUsername('admin', process.env.LOCAL_ADMIN_PASSWORD ?? 'LocalAdmin123');
   if (status !== 200) throw new Error('admin login failed: ' + JSON.stringify(body));
   const c = anonClient();
   await c.auth.setSession({ access_token: body.access_token, refresh_token: body.refresh_token });

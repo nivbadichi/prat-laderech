@@ -1,6 +1,6 @@
-# DESIGN.md – פרט לדרך
+# Design system – פרט לדרך
 
-Light & Friendly Road (from the brief, §17). Operate mode: clarity first, character in small details.
+Light & Friendly Road. Operate mode: clarity first, character in small details.
 
 ## Colour (all checked for text contrast on white, WCAG AA)
 - canvas `#F3F8FD` (page), surface `#FFFFFF` (cards), cloud `#E8F3FC` (soft fills)
