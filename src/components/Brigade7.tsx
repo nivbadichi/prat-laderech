@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Cloud } from './Road';
+// סמל חטיבה 7 מוויקישיתוף (File:7thArmoredBrigade.svg), Haganah/Israel Defense Forces, ברישיון CC BY-SA 3.0.
+// הקובץ נשמר כמו שהוא, בלי שינוי; הקרדיט מופיע בכרטיס עצמו.
+import emblem from '../assets/brigade7-emblem.svg';
 
 const TAPS = 7;
 const GAP_MS = 1200;
@@ -98,9 +101,10 @@ export function Brigade7Moment() {
         </div>
 
         <div className={'mt-4 flex flex-col items-center gap-2 ' + (phase === 'drive' ? 'opacity-0' : 'celebration-pop')}>
-          <span className="grid size-11 place-items-center rounded-full bg-ink text-xl font-bold text-white shadow-sm">7</span>
+          <img src={emblem} alt="סמל חטיבה 7" width={56} height={79} className="h-[79px] w-[56px] drop-shadow-sm" />
           <p className="text-lg font-semibold text-ink">חטיבה 7</p>
           <p className="text-sm text-ink-soft">ההפתעה הנסתרת נמצאה</p>
+          <p className="text-[10px] leading-tight text-ink-soft/80 ltr">Emblem: Haganah/IDF, CC BY-SA 3.0</p>
         </div>
       </div>
     </div>,
